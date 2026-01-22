@@ -6,8 +6,9 @@
     <title>Article Explorer - HTMX Demo</title>
     <link rel="stylesheet" href="/static/styles.css">
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="https://cdn.jsdelivr.net/npm/htmx-ext-preload@2.1.2"></script>
 </head>
-<body>
+<body hx-ext="preload">
     <!-- Animated SVG Background Shapes -->
     <div class="background-shapes">
         <svg class="shape shape-1" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">

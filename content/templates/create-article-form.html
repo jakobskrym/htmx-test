@@ -1,0 +1,56 @@
+<div class="article-form">
+	<h2>Create New Article</h2>
+	<form method="post"
+	      hx-post="/htmx/articles/create" 
+	      hx-target="#article-detail"
+	      hx-swap="innerHTML">
+		<div class="form-group">
+			<label for="title">Title</label>
+			<input type="text" id="title" name="title" required 
+			       placeholder="Enter article title">
+		</div>
+		
+		<div class="form-group">
+			<label for="description">Description</label>
+			<input type="text" id="description" name="description" required
+			       placeholder="Brief description">
+		</div>
+		
+		<div class="form-group">
+			<label for="author">Author</label>
+			<input type="text" id="author" name="author" required
+			       placeholder="Your name">
+		</div>
+		
+		<div class="form-group">
+			<label for="content">Content (Markdown)</label>
+			<textarea id="content" name="content" rows="20" required
+			          placeholder="Write your article using markdown...
+
+# Main Heading
+
+## Subheading
+
+**Bold text** and *italic text*
+
+- List item 1
+- List item 2
+
+> Quote
+
+```
+code block
+```"></textarea>
+		</div>
+		
+		<div class="form-actions">
+			<button type="submit" class="btn-primary">Create Article</button>
+			<button type="button" class="btn-secondary" 
+			        hx-get="/htmx/articles" 
+			        hx-target=".article-list"
+			        onclick="document.querySelector('#article-detail').innerHTML = '<div class=\'placeholder\'><h2>👈 Select an article</h2><p>Choose an article from the list to start reading</p></div>'">
+				Cancel
+			</button>
+		</div>
+	</form>
+</div>

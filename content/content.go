@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -64,7 +66,7 @@ type CreateArticleParams struct {
 
 // ListArticles returns all articles (JSON API)
 //
-//encore:api public method=GET path=/content/articles
+//encore:api public method=GET path=/api/articles
 func ListArticles(ctx context.Context) (*ListArticlesResponse, error) {
 	rows, err := db.Query(ctx, `
 		SELECT id, title, description, content, author, published_at, created_at, updated_at
@@ -90,7 +92,7 @@ func ListArticles(ctx context.Context) (*ListArticlesResponse, error) {
 
 // GetArticle returns a single article by ID (JSON API)
 //
-//encore:api public method=GET path=/content/articles/:id
+//encore:api public method=GET path=/api/articles/:id
 func GetArticle(ctx context.Context, id int64) (*Article, error) {
 	var article Article
 	err := db.QueryRow(ctx, `
@@ -114,7 +116,7 @@ func GetArticle(ctx context.Context, id int64) (*Article, error) {
 
 // CreateArticle creates a new article
 //
-//encore:api public method=POST path=/content/articles
+//encore:api public method=POST path=/api/articles
 func CreateArticle(ctx context.Context, params *CreateArticleParams) (*Article, error) {
 	var article Article
 	err := db.QueryRow(ctx, `
@@ -162,7 +164,8 @@ func ListArticlesHTML(w http.ResponseWriter, req *http.Request) {
 		<div class="article-card" 
 		     hx-get="/htmx/articles/%d" 
 		     hx-target="#article-detail" 
-		     hx-swap="innerHTML">
+		     hx-swap="innerHTML"
+		     preload="mouseover">
 			<h3>%s</h3>
 			<p>%s</p>
 		</div>
@@ -239,66 +242,16 @@ func GetArticleHTML(w http.ResponseWriter, req *http.Request) {
 //
 //encore:api public raw method=GET path=/htmx/articles-new
 func ShowCreateForm(w http.ResponseWriter, req *http.Request) {
-	html := `
-		<div class="article-form">
-			<h2>Create New Article</h2>
-			<form hx-post="/htmx/articles/create" 
-			      hx-target="#article-detail"
-			      hx-swap="innerHTML">
-				<div class="form-group">
-					<label for="title">Title</label>
-					<input type="text" id="title" name="title" required 
-					       placeholder="Enter article title">
-				</div>
-				
-				<div class="form-group">
-					<label for="description">Description</label>
-					<input type="text" id="description" name="description" required
-					       placeholder="Brief description">
-				</div>
-				
-				<div class="form-group">
-					<label for="author">Author</label>
-					<input type="text" id="author" name="author" required
-					       placeholder="Your name">
-				</div>
-				
-				<div class="form-group">
-					<label for="content">Content (Markdown)</label>
-					<textarea id="content" name="content" rows="20" required
-					          placeholder="Write your article using markdown...
-
-# Main Heading
-
-## Subheading
-
-**Bold text** and *italic text*
-
-- List item 1
-- List item 2
-
-> Quote
-
-` + "```" + `
-code block
-` + "```" + `"></textarea>
-				</div>
-				
-				<div class="form-actions">
-					<button type="submit" class="btn-primary">Create Article</button>
-					<button type="button" class="btn-secondary" 
-					        hx-get="/htmx/articles" 
-					        hx-target=".article-list"
-					        onclick="document.querySelector('#article-detail').innerHTML = '<div class=\'placeholder\'><h2>👈 Select an article</h2><p>Choose an article from the list to start reading</p></div>'">
-						Cancel
-					</button>
-				</div>
-			</form>
-		</div>
-	`
+	// Read the form template from file
+	templatePath := filepath.Join("content", "templates", "create-article-form.html")
+	htmlBytes, err := os.ReadFile(templatePath)
+	if err != nil {
+		http.Error(w, "Failed to load form template", http.StatusInternalServerError)
+		return
+	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write([]byte(html))
+	w.Write(htmlBytes)
 }
 
 // CreateArticleHTML handles article creation from the form
@@ -328,27 +281,8 @@ func CreateArticleHTML(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	// Return success message and trigger refresh
-	html := fmt.Sprintf(`
-		<div class="success-message">
-			<h2>✅ Article Created!</h2>
-			<p>Your article "<strong>%s</strong>" has been published successfully.</p>
-			<button hx-get="/htmx/articles/%d" 
-			        hx-target="#article-detail"
-			        hx-swap="innerHTML"
-			        class="btn-primary">
-				View Article
-			</button>
-			<button hx-get="/htmx/articles" 
-			        hx-target=".article-list"
-			        class="btn-secondary">
-				Back to List
-			</button>
-		</div>
-	`, template.HTMLEscapeString(title), id)
-
-	// Also trigger a refresh of the article list
+	// Redirect to the newly created article and trigger list refresh
 	w.Header().Set("HX-Trigger", "articleCreated")
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write([]byte(html))
+	w.Header().Set("HX-Redirect", fmt.Sprintf("/htmx/articles/%d", id))
+	w.WriteHeader(http.StatusOK)
 }
