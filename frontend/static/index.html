@@ -4,66 +4,53 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Article Explorer - HTMX Demo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/styles.css">
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
     <script src="https://unpkg.com/htmx.org@1.9.10/dist/ext/json-enc.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/htmx-ext-preload@2.1.2"></script>
 </head>
 <body hx-ext="preload">
-    <!-- Animated SVG Background Shapes -->
-    <div class="background-shapes">
-        <svg class="shape shape-1" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-            <path d="M 100, 100 m -75, 0 a 75,75 0 1,0 150,0 a 75,75 0 1,0 -150,0 Z M 100, 100 m -45, 0 a 45,45 0 0,1 90,0 a 45,45 0 0,1 -90,0 Z" 
-                  fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="2"/>
+    <!-- CSS-only Menu Toggle -->
+    <input type="checkbox" id="menu-toggle">
+    <label for="menu-toggle" class="menu-toggle-label">
+        <svg viewBox="0 0 24 24" fill="none">
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
         </svg>
-        
-        <svg class="shape shape-2" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-            <polygon points="100,20 180,180 20,180" 
-                     fill="none" stroke="rgba(255,255,255,0.02)" stroke-width="2"/>
-            <polygon points="100,50 150,150 50,150" 
-                     fill="none" stroke="rgba(255,255,255,0.02)" stroke-width="2"/>
-        </svg>
-        
-        <svg class="shape shape-3" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-            <rect x="30" y="30" width="140" height="140" 
-                  fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="2" rx="20"/>
-            <rect x="60" y="60" width="80" height="80" 
-                  fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="2" rx="10"/>
-        </svg>
-        
-        <svg class="shape shape-4" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-            <path d="M100,30 L170,100 L100,170 L30,100 Z" 
-                  fill="none" stroke="rgba(255,255,255,0.02)" stroke-width="2"/>
-            <path d="M100,60 L140,100 L100,140 L60,100 Z" 
-                  fill="none" stroke="rgba(255,255,255,0.02)" stroke-width="2"/>
-        </svg>
-        
-        <svg class="shape shape-5" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="100" cy="100" r="70" 
-                    fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="2"/>
-            <line x1="30" y1="100" x2="170" y2="100" 
-                  stroke="rgba(255,255,255,0.02)" stroke-width="2"/>
-            <line x1="100" y1="30" x2="100" y2="170" 
-                  stroke="rgba(255,255,255,0.02)" stroke-width="2"/>
-        </svg>
-    </div>
+    </label>
+    
+    <!-- Sidebar Overlay (closes menu when clicked) -->
+    <label for="menu-toggle" class="sidebar-overlay"></label>
+    
+    <!-- CSS-only Dark Mode Toggle -->
+    <input type="checkbox" id="dark-mode-toggle">
+    
+    <!-- CSS-only Sidebar Collapse Toggle -->
+    <input type="checkbox" id="sidebar-collapse">
 
-    <div class="container">
-        <header>
-            <h1>📚 Article Explorer</h1>
-            <p>Discover and explore interesting articles - Built with HTMX & Encore</p>
-        </header>
-        
-        <div class="content-wrapper">
+    <div class="content-wrapper">
             <aside class="sidebar">
+                <label for="sidebar-collapse" class="sidebar-collapse-btn">
+                    <svg viewBox="0 0 24 24" fill="none">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </label>
                 <div class="sidebar-header">
                     <h2>Articles</h2>
-                    <button class="btn-new" 
-                            hx-get="/htmx/articles-new" 
-                            hx-target="#article-detail" 
-                            hx-swap="innerHTML">
-                        ✏️ New
-                    </button>
+                    <div style="display: flex; gap: 0.5rem; align-items: center;">
+                        <!-- Dark Mode Toggle Button -->
+                        <label for="dark-mode-toggle" class="dark-mode-toggle-btn" title="Toggle dark mode"></label>
+                        <button class="btn-new" 
+                                hx-get="/htmx/articles-new" 
+                                hx-target="#article-detail" 
+                                hx-swap="innerHTML">
+                            ✏️ New
+                        </button>
+                    </div>
                 </div>
                 <div class="article-list" 
                      hx-get="/htmx/articles" 
@@ -81,9 +68,26 @@
                 </div>
             </main>
         </div>
-    </div>
     
     <script>
+        // Dark mode persistence
+        (function() {
+            const darkModeToggle = document.getElementById('dark-mode-toggle');
+            const savedMode = localStorage.getItem('darkMode');
+            
+            if (savedMode === 'enabled') {
+                darkModeToggle.checked = true;
+            }
+            
+            darkModeToggle.addEventListener('change', function() {
+                if (this.checked) {
+                    localStorage.setItem('darkMode', 'enabled');
+                } else {
+                    localStorage.setItem('darkMode', 'disabled');
+                }
+            });
+        })();
+        
         // Enable View Transitions API for HTMX
         document.addEventListener('DOMContentLoaded', function() {
             // Debug HTMX events
@@ -109,32 +113,15 @@
                 if (evt.detail.failed) {
                     console.error('HTMX Request Failed:', evt.detail);
                 }
-                
-                // Handle JSON response from article creation
-                if (evt.detail.requestConfig.path === '/api/articles' && 
-                    evt.detail.requestConfig.verb === 'post' && 
-                    evt.detail.successful) {
-                    
-                    try {
-                        const article = JSON.parse(evt.detail.xhr.responseText);
-                        console.log('Article created:', article);
-                        
-                        // Trigger article list refresh
-                        document.body.dispatchEvent(new CustomEvent('articleCreated'));
-                        
-                        // Load the newly created article in the detail view
-                        const detailDiv = document.getElementById('article-detail');
-                        if (detailDiv) {
-                            // Use HTMX to fetch the HTML version of the article
-                            htmx.ajax('GET', `/htmx/articles/${article.id}`, {
-                                target: '#article-detail',
-                                swap: 'innerHTML'
-                            });
-                        }
-                    } catch (e) {
-                        console.error('Failed to parse article response:', e);
-                    }
-                }
+            });
+            
+            // Listen for article creation event triggered by HX-Trigger header
+            document.body.addEventListener('articleCreated', function() {
+                console.log('Article created event received - refreshing article list');
+                htmx.ajax('GET', '/htmx/articles', {
+                    target: '.article-list',
+                    swap: 'innerHTML'
+                });
             });
             
             document.body.addEventListener('htmx:responseError', function(evt) {
@@ -147,8 +134,13 @@
             if (supportsViewTransitions) {
                 // Intercept HTMX swaps to use View Transitions
                 document.body.addEventListener('htmx:beforeSwap', function(evt) {
-                    // Allow HTMX to proceed with swap but wrap it in a view transition
-                    if (document.startViewTransition && evt.detail.target.id === 'article-detail') {
+                    // Only use view transitions for HTML responses to the article detail view
+                    const contentType = evt.detail.xhr.getResponseHeader('Content-Type');
+                    const isHtmlResponse = contentType && contentType.includes('text/html');
+                    
+                    if (document.startViewTransition && 
+                        evt.detail.target.id === 'article-detail' && 
+                        isHtmlResponse) {
                         evt.preventDefault();
                         
                         document.startViewTransition(() => {

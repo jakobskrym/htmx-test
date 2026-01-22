@@ -8,7 +8,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strconv"
+	"regexp"
+	"strings"
 	"time"
 
 	"encore.dev"
@@ -39,9 +40,32 @@ var md = goldmark.New(
 	),
 )
 
+// generateSlug creates a URL-friendly slug from a title
+func generateSlug(title string) string {
+	// Convert to lowercase
+	slug := strings.ToLower(title)
+
+	// Remove special characters, keep alphanumeric, spaces, and hyphens
+	reg := regexp.MustCompile(`[^a-z0-9\s-]+`)
+	slug = reg.ReplaceAllString(slug, "")
+
+	// Replace spaces with hyphens
+	slug = strings.TrimSpace(slug)
+	slug = regexp.MustCompile(`\s+`).ReplaceAllString(slug, "-")
+
+	// Remove multiple consecutive hyphens
+	slug = regexp.MustCompile(`-+`).ReplaceAllString(slug, "-")
+
+	// Trim hyphens from start and end
+	slug = strings.Trim(slug, "-")
+
+	return slug
+}
+
 // Article represents an article with content
 type Article struct {
 	ID          int64     `json:"id"`
+	Slug        string    `json:"slug"`
 	Title       string    `json:"title"`
 	Description string    `json:"description"`
 	Content     string    `json:"content"` // Markdown content
@@ -69,7 +93,7 @@ type CreateArticleParams struct {
 //encore:api public method=GET path=/api/articles
 func ListArticles(ctx context.Context) (*ListArticlesResponse, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, title, description, content, author, published_at, created_at, updated_at
+		SELECT id, slug, title, description, content, author, published_at, created_at, updated_at
 		FROM articles
 		ORDER BY published_at DESC
 	`)
@@ -81,7 +105,7 @@ func ListArticles(ctx context.Context) (*ListArticlesResponse, error) {
 	var articles []Article
 	for rows.Next() {
 		var a Article
-		if err := rows.Scan(&a.ID, &a.Title, &a.Description, &a.Content, &a.Author, &a.PublishedAt, &a.CreatedAt, &a.UpdatedAt); err != nil {
+		if err := rows.Scan(&a.ID, &a.Slug, &a.Title, &a.Description, &a.Content, &a.Author, &a.PublishedAt, &a.CreatedAt, &a.UpdatedAt); err != nil {
 			return nil, err
 		}
 		articles = append(articles, a)
@@ -90,22 +114,22 @@ func ListArticles(ctx context.Context) (*ListArticlesResponse, error) {
 	return &ListArticlesResponse{Articles: articles}, nil
 }
 
-// GetArticle returns a single article by ID (JSON API)
+// GetArticle returns a single article by slug (JSON API)
 //
-//encore:api public method=GET path=/api/articles/:id
-func GetArticle(ctx context.Context, id int64) (*Article, error) {
+//encore:api public method=GET path=/api/articles/:slug
+func GetArticle(ctx context.Context, slug string) (*Article, error) {
 	var article Article
 	err := db.QueryRow(ctx, `
-		SELECT id, title, description, content, author, published_at, created_at, updated_at
+		SELECT id, slug, title, description, content, author, published_at, created_at, updated_at
 		FROM articles
-		WHERE id = $1
-	`, id).Scan(&article.ID, &article.Title, &article.Description, &article.Content, &article.Author, &article.PublishedAt, &article.CreatedAt, &article.UpdatedAt)
+		WHERE slug = $1
+	`, slug).Scan(&article.ID, &article.Slug, &article.Title, &article.Description, &article.Content, &article.Author, &article.PublishedAt, &article.CreatedAt, &article.UpdatedAt)
 
 	if err != nil {
 		if err == sqldb.ErrNoRows {
 			return nil, &errs.Error{
 				Code:    errs.NotFound,
-				Message: fmt.Sprintf("article with ID %d not found", id),
+				Message: fmt.Sprintf("article with slug %q not found", slug),
 			}
 		}
 		return nil, err
@@ -118,13 +142,16 @@ func GetArticle(ctx context.Context, id int64) (*Article, error) {
 //
 //encore:api public method=POST path=/api/articles
 func CreateArticle(ctx context.Context, params *CreateArticleParams) (*Article, error) {
+	// Generate slug from title
+	slug := generateSlug(params.Title)
+
 	var article Article
 	err := db.QueryRow(ctx, `
-		INSERT INTO articles (title, description, content, author, published_at)
-		VALUES ($1, $2, $3, $4, NOW())
-		RETURNING id, title, description, content, author, published_at, created_at, updated_at
-	`, params.Title, params.Description, params.Content, params.Author).Scan(
-		&article.ID, &article.Title, &article.Description, &article.Content,
+		INSERT INTO articles (slug, title, description, content, author, published_at)
+		VALUES ($1, $2, $3, $4, $5, NOW())
+		RETURNING id, slug, title, description, content, author, published_at, created_at, updated_at
+	`, slug, params.Title, params.Description, params.Content, params.Author).Scan(
+		&article.ID, &article.Slug, &article.Title, &article.Description, &article.Content,
 		&article.Author, &article.PublishedAt, &article.CreatedAt, &article.UpdatedAt,
 	)
 
@@ -140,7 +167,7 @@ func CreateArticle(ctx context.Context, params *CreateArticleParams) (*Article, 
 //encore:api public raw method=GET path=/htmx/articles
 func ListArticlesHTML(w http.ResponseWriter, req *http.Request) {
 	rows, err := db.Query(req.Context(), `
-		SELECT id, title, description, author, published_at
+		SELECT id, slug, title, description, author, published_at
 		FROM articles
 		ORDER BY published_at DESC
 	`)
@@ -153,23 +180,23 @@ func ListArticlesHTML(w http.ResponseWriter, req *http.Request) {
 	html := ""
 	for rows.Next() {
 		var id int64
-		var title, description, author string
+		var slug, title, description, author string
 		var publishedAt time.Time
 
-		if err := rows.Scan(&id, &title, &description, &author, &publishedAt); err != nil {
+		if err := rows.Scan(&id, &slug, &title, &description, &author, &publishedAt); err != nil {
 			continue
 		}
 
 		html += fmt.Sprintf(`
 		<div class="article-card" 
-		     hx-get="/htmx/articles/%d" 
+		     hx-get="/htmx/articles/%s" 
 		     hx-target="#article-detail" 
 		     hx-swap="innerHTML"
 		     preload="mouseover">
 			<h3>%s</h3>
 			<p>%s</p>
 		</div>
-		`, id, template.HTMLEscapeString(title), template.HTMLEscapeString(description))
+		`, template.URLQueryEscaper(slug), template.HTMLEscapeString(title), template.HTMLEscapeString(description))
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -178,29 +205,28 @@ func ListArticlesHTML(w http.ResponseWriter, req *http.Request) {
 
 // GetArticleHTML returns a single article as HTML fragment for HTMX
 //
-//encore:api public raw method=GET path=/htmx/articles/:id
+//encore:api public raw method=GET path=/htmx/articles/:slug
 func GetArticleHTML(w http.ResponseWriter, req *http.Request) {
-	// Get ID from path parameter using Encore's current request API
+	// Get slug from path parameter using Encore's current request API
 	rpcReq := encore.CurrentRequest()
 	if rpcReq == nil {
 		http.Error(w, "Request context not available", http.StatusInternalServerError)
 		return
 	}
 
-	idStr := rpcReq.PathParams.Get("id")
-	id, err := strconv.ParseInt(idStr, 10, 64)
-	if err != nil {
-		http.Error(w, "Invalid article ID", http.StatusBadRequest)
+	slug := rpcReq.PathParams.Get("slug")
+	if slug == "" {
+		http.Error(w, "Invalid article slug", http.StatusBadRequest)
 		return
 	}
 
 	// Find the article
 	var article Article
-	err = db.QueryRow(req.Context(), `
-		SELECT id, title, description, content, author, published_at
+	err := db.QueryRow(req.Context(), `
+		SELECT id, slug, title, description, content, author, published_at
 		FROM articles
-		WHERE id = $1
-	`, id).Scan(&article.ID, &article.Title, &article.Description, &article.Content, &article.Author, &article.PublishedAt)
+		WHERE slug = $1
+	`, slug).Scan(&article.ID, &article.Slug, &article.Title, &article.Description, &article.Content, &article.Author, &article.PublishedAt)
 
 	if err != nil {
 		if err == sqldb.ErrNoRows {
@@ -220,19 +246,32 @@ func GetArticleHTML(w http.ResponseWriter, req *http.Request) {
 	}
 	buf = htmlContent.Bytes()
 
+	// Generate a placeholder image URL (you can replace this with actual image URLs from your database)
+	imageURL := fmt.Sprintf("https://picsum.photos/seed/%d/1200/600", article.ID)
+
 	html := fmt.Sprintf(`
 		<div class="article-header">
 			<h2>%s</h2>
+			<p class="article-description">%s</p>
 			<div class="article-meta">
-				<span>✍️ By %s</span>
-				<span>📅 %s</span>
+				<span>%s</span>
+				<span>%s</span>
+				<span>5 min</span>
 			</div>
+		</div>
+		<div class="article-image">
+			<img src="%s" alt="%s" loading="lazy">
 		</div>
 		<div class="article-content markdown-content">
 			%s
 		</div>
-	`, template.HTMLEscapeString(article.Title), template.HTMLEscapeString(article.Author),
-		article.PublishedAt.Format("January 2, 2006"), string(buf))
+	`, template.HTMLEscapeString(article.Title),
+		template.HTMLEscapeString(article.Description),
+		template.HTMLEscapeString(article.Author),
+		article.PublishedAt.Format("Jan 2, 2006"),
+		imageURL,
+		template.HTMLEscapeString(article.Title),
+		string(buf))
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Write([]byte(html))
@@ -288,14 +327,17 @@ func CreateArticleHTML(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	// Generate slug from title
+	slug := generateSlug(title)
+
 	// Insert into database
 	var article Article
 	err := db.QueryRow(req.Context(), `
-		INSERT INTO articles (title, description, content, author, published_at)
-		VALUES ($1, $2, $3, $4, NOW())
-		RETURNING id, title, description, content, author, published_at
-	`, title, description, content, author).Scan(
-		&article.ID, &article.Title, &article.Description, &article.Content,
+		INSERT INTO articles (slug, title, description, content, author, published_at)
+		VALUES ($1, $2, $3, $4, $5, NOW())
+		RETURNING id, slug, title, description, content, author, published_at
+	`, slug, title, description, content, author).Scan(
+		&article.ID, &article.Slug, &article.Title, &article.Description, &article.Content,
 		&article.Author, &article.PublishedAt,
 	)
 
@@ -314,20 +356,33 @@ func CreateArticleHTML(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	// Generate a placeholder image URL
+	imageURL := fmt.Sprintf("https://picsum.photos/seed/%d/1200/600", article.ID)
+
 	// Return the article HTML and trigger list refresh
 	html := fmt.Sprintf(`
 		<div class="article-header">
 			<h2>%s</h2>
+			<p class="article-description">%s</p>
 			<div class="article-meta">
-				<span>✍️ By %s</span>
-				<span>📅 %s</span>
+				<span>%s</span>
+				<span>%s</span>
+				<span>5 min</span>
 			</div>
+		</div>
+		<div class="article-image">
+			<img src="%s" alt="%s" loading="lazy">
 		</div>
 		<div class="article-content markdown-content">
 			%s
 		</div>
-	`, template.HTMLEscapeString(article.Title), template.HTMLEscapeString(article.Author),
-		article.PublishedAt.Format("January 2, 2006"), string(htmlContent.Bytes()))
+	`, template.HTMLEscapeString(article.Title),
+		template.HTMLEscapeString(article.Description),
+		template.HTMLEscapeString(article.Author),
+		article.PublishedAt.Format("Jan 2, 2006"),
+		imageURL,
+		template.HTMLEscapeString(article.Title),
+		htmlContent.String())
 
 	// Trigger the article list to refresh
 	w.Header().Set("HX-Trigger", "articleCreated")

@@ -1,7 +1,6 @@
 <div class="article-form">
 	<h2>Create New Article</h2>
-	<form hx-post="/api/articles"
-	      hx-ext="json-enc"
+	<form hx-post="/htmx/articles/create"
 	      hx-target="#article-detail"
 	      hx-swap="innerHTML">
 		<div class="form-group">
