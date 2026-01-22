@@ -258,9 +258,14 @@ func ShowCreateForm(w http.ResponseWriter, req *http.Request) {
 //
 //encore:api public raw method=POST path=/htmx/articles/create
 func CreateArticleHTML(w http.ResponseWriter, req *http.Request) {
-	if err := req.ParseForm(); err != nil {
-		http.Error(w, "Invalid form data", http.StatusBadRequest)
-		return
+	// Parse multipart form data
+	if err := req.ParseMultipartForm(10 << 20); err != nil {
+		// If multipart fails, try regular form parsing
+		if err := req.ParseForm(); err != nil {
+			fmt.Printf("Form parsing error: %v\n", err)
+			http.Error(w, "Invalid form data", http.StatusBadRequest)
+			return
+		}
 	}
 
 	title := req.FormValue("title")
@@ -268,21 +273,64 @@ func CreateArticleHTML(w http.ResponseWriter, req *http.Request) {
 	content := req.FormValue("content")
 	author := req.FormValue("author")
 
+	// Debug logging
+	fmt.Printf("Form submission received:\n")
+	fmt.Printf("  Title: %q\n", title)
+	fmt.Printf("  Description: %q\n", description)
+	fmt.Printf("  Author: %q\n", author)
+	fmt.Printf("  Content length: %d\n", len(content))
+	fmt.Printf("  Request Method: %s\n", req.Method)
+	fmt.Printf("  Content-Type: %s\n", req.Header.Get("Content-Type"))
+
+	// Validate fields
+	if title == "" || description == "" || content == "" || author == "" {
+		http.Error(w, "All fields are required", http.StatusBadRequest)
+		return
+	}
+
 	// Insert into database
-	var id int64
+	var article Article
 	err := db.QueryRow(req.Context(), `
 		INSERT INTO articles (title, description, content, author, published_at)
 		VALUES ($1, $2, $3, $4, NOW())
-		RETURNING id
-	`, title, description, content, author).Scan(&id)
+		RETURNING id, title, description, content, author, published_at
+	`, title, description, content, author).Scan(
+		&article.ID, &article.Title, &article.Description, &article.Content,
+		&article.Author, &article.PublishedAt,
+	)
 
 	if err != nil {
+		fmt.Printf("Database error: %v\n", err)
 		http.Error(w, "Failed to create article", http.StatusInternalServerError)
 		return
 	}
 
-	// Redirect to the newly created article and trigger list refresh
+	fmt.Printf("Article created successfully with ID: %d\n", article.ID)
+
+	// Convert markdown to HTML
+	var htmlContent bytes.Buffer
+	if err := md.Convert([]byte(article.Content), &htmlContent); err != nil {
+		http.Error(w, "Failed to render markdown", http.StatusInternalServerError)
+		return
+	}
+
+	// Return the article HTML and trigger list refresh
+	html := fmt.Sprintf(`
+		<div class="article-header">
+			<h2>%s</h2>
+			<div class="article-meta">
+				<span>✍️ By %s</span>
+				<span>📅 %s</span>
+			</div>
+		</div>
+		<div class="article-content markdown-content">
+			%s
+		</div>
+	`, template.HTMLEscapeString(article.Title), template.HTMLEscapeString(article.Author),
+		article.PublishedAt.Format("January 2, 2006"), string(htmlContent.Bytes()))
+
+	// Trigger the article list to refresh
 	w.Header().Set("HX-Trigger", "articleCreated")
-	w.Header().Set("HX-Redirect", fmt.Sprintf("/htmx/articles/%d", id))
-	w.WriteHeader(http.StatusOK)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write([]byte(html))
 }

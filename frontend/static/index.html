@@ -6,6 +6,7 @@
     <title>Article Explorer - HTMX Demo</title>
     <link rel="stylesheet" href="/static/styles.css">
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.10/dist/ext/json-enc.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/htmx-ext-preload@2.1.2"></script>
 </head>
 <body hx-ext="preload">
@@ -85,6 +86,61 @@
     <script>
         // Enable View Transitions API for HTMX
         document.addEventListener('DOMContentLoaded', function() {
+            // Debug HTMX events
+            document.body.addEventListener('htmx:configRequest', function(evt) {
+                console.log('HTMX Config Request:', evt.detail);
+                console.log('Verb:', evt.detail.verb);
+                console.log('UseUrlParams before:', evt.detail.useUrlParams);
+                
+                // Force form data in body for POST requests
+                if (evt.detail.verb === 'post') {
+                    console.log('This is a POST request - forcing useUrlParams to false');
+                    evt.detail.useUrlParams = false;
+                    console.log('UseUrlParams after:', evt.detail.useUrlParams);
+                }
+            });
+            
+            document.body.addEventListener('htmx:beforeRequest', function(evt) {
+                console.log('HTMX Before Request:', evt.detail);
+            });
+            
+            document.body.addEventListener('htmx:afterRequest', function(evt) {
+                console.log('HTMX After Request:', evt.detail);
+                if (evt.detail.failed) {
+                    console.error('HTMX Request Failed:', evt.detail);
+                }
+                
+                // Handle JSON response from article creation
+                if (evt.detail.requestConfig.path === '/api/articles' && 
+                    evt.detail.requestConfig.verb === 'post' && 
+                    evt.detail.successful) {
+                    
+                    try {
+                        const article = JSON.parse(evt.detail.xhr.responseText);
+                        console.log('Article created:', article);
+                        
+                        // Trigger article list refresh
+                        document.body.dispatchEvent(new CustomEvent('articleCreated'));
+                        
+                        // Load the newly created article in the detail view
+                        const detailDiv = document.getElementById('article-detail');
+                        if (detailDiv) {
+                            // Use HTMX to fetch the HTML version of the article
+                            htmx.ajax('GET', `/htmx/articles/${article.id}`, {
+                                target: '#article-detail',
+                                swap: 'innerHTML'
+                            });
+                        }
+                    } catch (e) {
+                        console.error('Failed to parse article response:', e);
+                    }
+                }
+            });
+            
+            document.body.addEventListener('htmx:responseError', function(evt) {
+                console.error('HTMX Response Error:', evt.detail);
+            });
+            
             // Check if View Transitions API is supported
             const supportsViewTransitions = 'startViewTransition' in document;
             
