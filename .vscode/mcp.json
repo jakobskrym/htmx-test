@@ -1,0 +1,12 @@
+{
+    "servers": {
+        "encore-mcp": {
+            "args": [
+                "mcp",
+                "run",
+                "--app=htmx-test-5nr2"
+            ],
+            "command": "encore"
+        }
+    }
+}

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Article Explorer - HTMX Demo</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+</head>
+<body>
+    <!-- Animated SVG Background Shapes -->
+    <div class="background-shapes">
+        <svg class="shape shape-1" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+            <path d="M 100, 100 m -75, 0 a 75,75 0 1,0 150,0 a 75,75 0 1,0 -150,0 Z M 100, 100 m -45, 0 a 45,45 0 0,1 90,0 a 45,45 0 0,1 -90,0 Z" 
+                  fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="2"/>
+        </svg>
+        
+        <svg class="shape shape-2" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="100,20 180,180 20,180" 
+                     fill="none" stroke="rgba(255,255,255,0.02)" stroke-width="2"/>
+            <polygon points="100,50 150,150 50,150" 
+                     fill="none" stroke="rgba(255,255,255,0.02)" stroke-width="2"/>
+        </svg>
+        
+        <svg class="shape shape-3" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+            <rect x="30" y="30" width="140" height="140" 
+                  fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="2" rx="20"/>
+            <rect x="60" y="60" width="80" height="80" 
+                  fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="2" rx="10"/>
+        </svg>
+        
+        <svg class="shape shape-4" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+            <path d="M100,30 L170,100 L100,170 L30,100 Z" 
+                  fill="none" stroke="rgba(255,255,255,0.02)" stroke-width="2"/>
+            <path d="M100,60 L140,100 L100,140 L60,100 Z" 
+                  fill="none" stroke="rgba(255,255,255,0.02)" stroke-width="2"/>
+        </svg>
+        
+        <svg class="shape shape-5" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="100" cy="100" r="70" 
+                    fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="2"/>
+            <line x1="30" y1="100" x2="170" y2="100" 
+                  stroke="rgba(255,255,255,0.02)" stroke-width="2"/>
+            <line x1="100" y1="30" x2="100" y2="170" 
+                  stroke="rgba(255,255,255,0.02)" stroke-width="2"/>
+        </svg>
+    </div>
+
+    <div class="container">
+        <header>
+            <h1>📚 Article Explorer</h1>
+            <p>Discover and explore interesting articles - Built with HTMX & Encore</p>
+        </header>
+        
+        <div class="content-wrapper">
+            <aside class="sidebar">
+                <div class="sidebar-header">
+                    <h2>Articles</h2>
+                    <button class="btn-new" 
+                            hx-get="/htmx/articles-new" 
+                            hx-target="#article-detail" 
+                            hx-swap="innerHTML">
+                        ✏️ New
+                    </button>
+                </div>
+                <div class="article-list" 
+                     hx-get="/htmx/articles" 
+                     hx-trigger="load, articleCreated from:body"
+                     hx-target="this"
+                     hx-swap="innerHTML">
+                    <div class="htmx-indicator"></div>
+                </div>
+            </aside>
+            
+            <main class="article-detail" id="article-detail">
+                <div class="placeholder">
+                    <h2>👈 Select an article</h2>
+                    <p>Choose an article from the list to start reading</p>
+                </div>
+            </main>
+        </div>
+    </div>
+    
+    <script>
+        // Enable View Transitions API for HTMX
+        document.addEventListener('DOMContentLoaded', function() {
+            // Check if View Transitions API is supported
+            const supportsViewTransitions = 'startViewTransition' in document;
+            
+            if (supportsViewTransitions) {
+                // Intercept HTMX swaps to use View Transitions
+                document.body.addEventListener('htmx:beforeSwap', function(evt) {
+                    // Allow HTMX to proceed with swap but wrap it in a view transition
+                    if (document.startViewTransition && evt.detail.target.id === 'article-detail') {
+                        evt.preventDefault();
+                        
+                        document.startViewTransition(() => {
+                            // Manually perform the swap
+                            evt.detail.target.innerHTML = evt.detail.xhr.responseText;
+                            // Trigger the afterSwap event manually
+                            evt.detail.target.dispatchEvent(new CustomEvent('htmx:afterSwap', {
+                                detail: evt.detail
+                            }));
+                        });
+                    }
+                });
+            }
+        });
+        
+        // Add active class handling with smooth transitions
+        document.body.addEventListener('htmx:afterRequest', function(evt) {
+            if (evt.detail.target.classList.contains('article-card')) {
+                // Remove active class from all cards with transition
+                document.querySelectorAll('.article-card').forEach(card => {
+                    card.classList.remove('active');
+                });
+                // Add active class to clicked card
+                evt.detail.target.classList.add('active');
+            }
+        });
+        
+        // Add stagger effect to article cards on load
+        document.body.addEventListener('htmx:afterSettle', function(evt) {
+            if (evt.detail.target.classList.contains('article-list')) {
+                const cards = evt.detail.target.querySelectorAll('.article-card');
+                cards.forEach((card, index) => {
+                    card.style.animation = `fadeInUp 0.5s cubic-bezier(0.4, 0, 0.2, 1) ${index * 0.1}s both`;
+                });
+            }
+        });
+    </script>
+</body>
+</html>
