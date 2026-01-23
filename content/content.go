@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -30,6 +28,7 @@ var md = goldmark.New(
 	goldmark.WithExtensions(
 		extension.GFM,         // GitHub Flavored Markdown
 		extension.Typographer, // Smart quotes, dashes
+		NewIconExtension(),    // Custom inline icons
 	),
 	goldmark.WithParserOptions(
 		parser.WithAutoHeadingID(), // Auto-generate heading IDs
@@ -187,6 +186,15 @@ func ListArticlesHTML(w http.ResponseWriter, req *http.Request) {
 			continue
 		}
 
+		// Process title through markdown for icon support
+		var titleBuffer bytes.Buffer
+		if err := md.Convert([]byte(title), &titleBuffer); err == nil {
+			// Remove the <p> tags that goldmark adds
+			titleHTML := strings.TrimPrefix(titleBuffer.String(), "<p>")
+			titleHTML = strings.TrimSuffix(titleHTML, "</p>\n")
+			title = titleHTML
+		}
+
 		html += fmt.Sprintf(`
 		<div class="article-card" 
 		     hx-get="/htmx/articles/%s" 
@@ -194,9 +202,8 @@ func ListArticlesHTML(w http.ResponseWriter, req *http.Request) {
 		     hx-swap="innerHTML"
 		     preload="mouseover">
 			<h3>%s</h3>
-			<p>%s</p>
 		</div>
-		`, template.URLQueryEscaper(slug), template.HTMLEscapeString(title), template.HTMLEscapeString(description))
+		`, template.URLQueryEscaper(slug), title)
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -246,6 +253,16 @@ func GetArticleHTML(w http.ResponseWriter, req *http.Request) {
 	}
 	buf = htmlContent.Bytes()
 
+	// Process title through markdown for icon support (inline elements only)
+	var titleBuffer bytes.Buffer
+	if err := md.Convert([]byte(article.Title), &titleBuffer); err != nil {
+		http.Error(w, "Failed to render title", http.StatusInternalServerError)
+		return
+	}
+	// Remove the <p> tags that goldmark adds
+	titleHTML := strings.TrimPrefix(titleBuffer.String(), "<p>")
+	titleHTML = strings.TrimSuffix(titleHTML, "</p>\n")
+
 	// Generate a placeholder image URL (you can replace this with actual image URLs from your database)
 	imageURL := fmt.Sprintf("https://picsum.photos/seed/%d/1200/600", article.ID)
 
@@ -265,7 +282,7 @@ func GetArticleHTML(w http.ResponseWriter, req *http.Request) {
 		<div class="article-content markdown-content">
 			%s
 		</div>
-	`, template.HTMLEscapeString(article.Title),
+	`, titleHTML,
 		template.HTMLEscapeString(article.Description),
 		template.HTMLEscapeString(article.Author),
 		article.PublishedAt.Format("Jan 2, 2006"),
@@ -277,115 +294,72 @@ func GetArticleHTML(w http.ResponseWriter, req *http.Request) {
 	w.Write([]byte(html))
 }
 
-// ShowCreateForm returns the article creation form
+// GetLatestArticleHTML returns the latest article as a preview card for HTMX
 //
-//encore:api public raw method=GET path=/htmx/articles-new
-func ShowCreateForm(w http.ResponseWriter, req *http.Request) {
-	// Read the form template from file
-	templatePath := filepath.Join("content", "templates", "create-article-form.html")
-	htmlBytes, err := os.ReadFile(templatePath)
+//encore:api public raw method=GET path=/htmx/latest-article
+func GetLatestArticleHTML(w http.ResponseWriter, req *http.Request) {
+	rows, err := db.Query(req.Context(), `
+		SELECT id, slug, title, published_at
+		FROM articles
+		ORDER BY published_at DESC
+		LIMIT 4
+	`)
 	if err != nil {
-		http.Error(w, "Failed to load form template", http.StatusInternalServerError)
+		http.Error(w, "Failed to load latest articles", http.StatusInternalServerError)
 		return
 	}
+	defer rows.Close()
 
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write(htmlBytes)
-}
+	var articles []struct {
+		ID          int64
+		Slug        string
+		Title       string
+		PublishedAt time.Time
+	}
 
-// CreateArticleHTML handles article creation from the form
-//
-//encore:api public raw method=POST path=/htmx/articles/create
-func CreateArticleHTML(w http.ResponseWriter, req *http.Request) {
-	// Parse multipart form data
-	if err := req.ParseMultipartForm(10 << 20); err != nil {
-		// If multipart fails, try regular form parsing
-		if err := req.ParseForm(); err != nil {
-			fmt.Printf("Form parsing error: %v\n", err)
-			http.Error(w, "Invalid form data", http.StatusBadRequest)
-			return
+	for rows.Next() {
+		var a struct {
+			ID          int64
+			Slug        string
+			Title       string
+			PublishedAt time.Time
 		}
+		if err := rows.Scan(&a.ID, &a.Slug, &a.Title, &a.PublishedAt); err != nil {
+			continue
+		}
+		articles = append(articles, a)
 	}
 
-	title := req.FormValue("title")
-	description := req.FormValue("description")
-	content := req.FormValue("content")
-	author := req.FormValue("author")
-
-	// Debug logging
-	fmt.Printf("Form submission received:\n")
-	fmt.Printf("  Title: %q\n", title)
-	fmt.Printf("  Description: %q\n", description)
-	fmt.Printf("  Author: %q\n", author)
-	fmt.Printf("  Content length: %d\n", len(content))
-	fmt.Printf("  Request Method: %s\n", req.Method)
-	fmt.Printf("  Content-Type: %s\n", req.Header.Get("Content-Type"))
-
-	// Validate fields
-	if title == "" || description == "" || content == "" || author == "" {
-		http.Error(w, "All fields are required", http.StatusBadRequest)
+	if len(articles) == 0 {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write([]byte(`<div class="no-articles">No articles yet. Check back soon!</div>`))
 		return
 	}
 
-	// Generate slug from title
-	slug := generateSlug(title)
+	html := `<div class="article-cards-container">`
 
-	// Insert into database
-	var article Article
-	err := db.QueryRow(req.Context(), `
-		INSERT INTO articles (slug, title, description, content, author, published_at)
-		VALUES ($1, $2, $3, $4, $5, NOW())
-		RETURNING id, slug, title, description, content, author, published_at
-	`, slug, title, description, content, author).Scan(
-		&article.ID, &article.Slug, &article.Title, &article.Description, &article.Content,
-		&article.Author, &article.PublishedAt,
-	)
+	for i, article := range articles {
+		// Process title through markdown for icon support
+		var titleBuffer bytes.Buffer
+		titleHTML := article.Title
+		if err := md.Convert([]byte(article.Title), &titleBuffer); err == nil {
+			titleHTML = strings.TrimPrefix(titleBuffer.String(), "<p>")
+			titleHTML = strings.TrimSuffix(titleHTML, "</p>\n")
+		}
 
-	if err != nil {
-		fmt.Printf("Database error: %v\n", err)
-		http.Error(w, "Failed to create article", http.StatusInternalServerError)
-		return
+		html += fmt.Sprintf(`
+			<a href="/blog?article=%s" class="article-preview-card" data-index="%d">
+				<h3>%s</h3>
+				<span class="article-date">%s</span>
+			</a>
+		`, template.URLQueryEscaper(article.Slug),
+			i,
+			titleHTML,
+			article.PublishedAt.Format("Jan 2, 2006"))
 	}
 
-	fmt.Printf("Article created successfully with ID: %d\n", article.ID)
+	html += `</div>`
 
-	// Convert markdown to HTML
-	var htmlContent bytes.Buffer
-	if err := md.Convert([]byte(article.Content), &htmlContent); err != nil {
-		http.Error(w, "Failed to render markdown", http.StatusInternalServerError)
-		return
-	}
-
-	// Generate a placeholder image URL
-	imageURL := fmt.Sprintf("https://picsum.photos/seed/%d/1200/600", article.ID)
-
-	// Return the article HTML and trigger list refresh
-	html := fmt.Sprintf(`
-		<div class="article-header">
-			<h2>%s</h2>
-			<p class="article-description">%s</p>
-			<div class="article-meta">
-				<span>%s</span>
-				<span>%s</span>
-				<span>5 min</span>
-			</div>
-		</div>
-		<div class="article-image">
-			<img src="%s" alt="%s" loading="lazy">
-		</div>
-		<div class="article-content markdown-content">
-			%s
-		</div>
-	`, template.HTMLEscapeString(article.Title),
-		template.HTMLEscapeString(article.Description),
-		template.HTMLEscapeString(article.Author),
-		article.PublishedAt.Format("Jan 2, 2006"),
-		imageURL,
-		template.HTMLEscapeString(article.Title),
-		htmlContent.String())
-
-	// Trigger the article list to refresh
-	w.Header().Set("HX-Trigger", "articleCreated")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Write([]byte(html))
 }

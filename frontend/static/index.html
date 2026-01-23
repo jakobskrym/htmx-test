@@ -40,17 +40,10 @@
                     </svg>
                 </label>
                 <div class="sidebar-header">
+                    <a href="/" class="home-link" title="Home">←</a>
                     <h2>Articles</h2>
-                    <div style="display: flex; gap: 0.5rem; align-items: center;">
-                        <!-- Dark Mode Toggle Button -->
-                        <label for="dark-mode-toggle" class="dark-mode-toggle-btn" title="Toggle dark mode"></label>
-                        <button class="btn-new" 
-                                hx-get="/htmx/articles-new" 
-                                hx-target="#article-detail" 
-                                hx-swap="innerHTML">
-                            ✏️ New
-                        </button>
-                    </div>
+                    <!-- Dark Mode Toggle Button -->
+                    <label for="dark-mode-toggle" class="dark-mode-toggle-btn" title="Toggle dark mode"></label>
                 </div>
                 <div class="article-list" 
                      hx-get="/htmx/articles" 
@@ -86,6 +79,20 @@
                     localStorage.setItem('darkMode', 'disabled');
                 }
             });
+        })();
+        
+        // Load article from URL query parameter if present
+        (function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const articleSlug = urlParams.get('article');
+            
+            if (articleSlug) {
+                // Load the specific article
+                htmx.ajax('GET', '/htmx/articles/' + articleSlug, {
+                    target: '#article-detail',
+                    swap: 'innerHTML'
+                });
+            }
         })();
         
         // Enable View Transitions API for HTMX
@@ -158,13 +165,14 @@
         
         // Add active class handling with smooth transitions
         document.body.addEventListener('htmx:afterRequest', function(evt) {
-            if (evt.detail.target.classList.contains('article-card')) {
+            // Check if the triggering element is an article card
+            if (evt.detail.elt && evt.detail.elt.classList.contains('article-card')) {
                 // Remove active class from all cards with transition
                 document.querySelectorAll('.article-card').forEach(card => {
                     card.classList.remove('active');
                 });
                 // Add active class to clicked card
-                evt.detail.target.classList.add('active');
+                evt.detail.elt.classList.add('active');
             }
         });
         

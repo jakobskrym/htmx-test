@@ -18,6 +18,12 @@ var static embed.FS
 func Serve(w http.ResponseWriter, req *http.Request) {
 	// Serve the root path
 	if req.URL.Path == "/" || req.URL.Path == "" {
+		serveFile(w, req, "static/home.html")
+		return
+	}
+
+	// Serve the blog page
+	if req.URL.Path == "/blog" {
 		serveFile(w, req, "static/index.html")
 		return
 	}

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jakob Nordfeldt</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+</head>
+<body>
+    <!-- CSS-only Dark Mode Toggle -->
+    <input type="checkbox" id="dark-mode-toggle">
+    
+    <div class="home-container">
+        <header class="home-header">
+            <div class="home-header-content">
+                <h1>Jakob Nordfeldt</h1>
+                <p class="tagline">Building things with code and curiosity</p>
+                
+                <!-- Dark Mode Toggle -->
+                <label for="dark-mode-toggle" class="dark-mode-toggle-btn home-dark-toggle" title="Toggle dark mode"></label>
+            </div>
+        </header>
+        
+        <main class="home-main">
+            <a href="/blog" class="blog-button">View Blog →</a>
+        </main>
+    </div>
+    
+    <script>
+        // Dark mode persistence
+        (function() {
+            const darkModeToggle = document.getElementById('dark-mode-toggle');
+            const savedMode = localStorage.getItem('darkMode');
+            
+            if (savedMode === 'enabled') {
+                darkModeToggle.checked = true;
+            }
+            
+            darkModeToggle.addEventListener('change', function() {
+                if (this.checked) {
+                    localStorage.setItem('darkMode', 'enabled');
+                } else {
+                    localStorage.setItem('darkMode', 'disabled');
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
