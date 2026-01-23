@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -16,7 +17,8 @@ import (
 // IconNode represents an icon in the AST
 type IconNode struct {
 	ast.BaseInline
-	Name string
+	Name     string
+	Rotation int // Rotation angle in degrees
 }
 
 // Dump implements Node.Dump
@@ -54,8 +56,19 @@ func (s *IconParser) Parse(parent ast.Node, block text.Reader, pc parser.Context
 	iconName := string(match[1])
 	block.Advance(len(match[0]))
 
+	// Check for rotation suffix: icon-name-rotate-45 or icon-name-rotate--45
+	rotation := 0
+	rotateRegex := regexp.MustCompile(`^(.*)-rotate-(-?\d+)$`)
+	if rotateMatch := rotateRegex.FindStringSubmatch(iconName); rotateMatch != nil {
+		iconName = rotateMatch[1]
+		if angle, err := strconv.Atoi(rotateMatch[2]); err == nil {
+			rotation = angle
+		}
+	}
+
 	return &IconNode{
-		Name: iconName,
+		Name:     iconName,
+		Rotation: rotation,
 	}
 }
 
@@ -81,11 +94,21 @@ func (r *IconRenderer) renderIcon(w util.BufWriter, source []byte, node ast.Node
 		if matches != nil {
 			domain := matches[1]
 			logoURL := "https://img.logo.dev/" + domain + "?token=pk_Yl5FRo2LS06gT3N0Z2HS_Q&format=png&size=48&retina=true"
+
 			w.WriteString(`<img class="inline-icon company-logo" src="`)
 			w.WriteString(logoURL)
 			w.WriteString(`" alt="`)
 			w.WriteString(domain)
-			w.WriteString(` logo" loading="lazy">`)
+			w.WriteString(` logo" loading="lazy"`)
+
+			// Add rotation style if specified
+			if n.Rotation != 0 {
+				w.WriteString(` style="transform: rotate(`)
+				w.WriteString(strconv.Itoa(n.Rotation))
+				w.WriteString(`deg);"`)
+			}
+
+			w.WriteString(`>`)
 			return ast.WalkContinue, nil
 		}
 	}
@@ -141,7 +164,16 @@ func (r *IconRenderer) renderIcon(w util.BufWriter, source []byte, node ast.Node
 
 	if ext == ".svg" {
 		// For SVG, embed directly as inline SVG
-		w.WriteString(`<span class="inline-icon inline-icon-svg">`)
+		w.WriteString(`<span class="inline-icon inline-icon-svg"`)
+
+		// Add rotation style if specified
+		if n.Rotation != 0 {
+			w.WriteString(` style="display: inline-block; transform: rotate(`)
+			w.WriteString(strconv.Itoa(n.Rotation))
+			w.WriteString(`deg);"`)
+		}
+
+		w.WriteString(`>`)
 		w.Write(iconData)
 		w.WriteString(`</span>`)
 	} else {
@@ -152,7 +184,16 @@ func (r *IconRenderer) renderIcon(w util.BufWriter, source []byte, node ast.Node
 		w.WriteString(encodeBase64(iconData))
 		w.WriteString(`" alt="`)
 		w.WriteString(n.Name)
-		w.WriteString(`">`)
+		w.WriteString(`"`)
+
+		// Add rotation style if specified
+		if n.Rotation != 0 {
+			w.WriteString(` style="transform: rotate(`)
+			w.WriteString(strconv.Itoa(n.Rotation))
+			w.WriteString(`deg);"`)
+		}
+
+		w.WriteString(`>`)
 	}
 
 	return ast.WalkContinue, nil

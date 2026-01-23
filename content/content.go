@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"encore.dev"
@@ -22,6 +23,12 @@ import (
 var db = sqldb.NewDatabase("content", sqldb.DatabaseConfig{
 	Migrations: "./migrations",
 })
+
+// renderedArticleCache stores fully rendered HTML for articles
+var (
+	renderedArticleCache      = make(map[string]string)
+	renderedArticleCacheMutex sync.RWMutex
+)
 
 // Initialize markdown parser with extensions
 var md = goldmark.New(
@@ -159,7 +166,35 @@ func CreateArticle(ctx context.Context, params *CreateArticleParams) (*Article, 
 		return nil, err
 	}
 
+	// Clear article cache when new article is created
+	ClearArticleCache()
+
 	return &article, nil
+}
+
+// ClearArticleCache clears the rendered article cache
+func ClearArticleCache() {
+	renderedArticleCacheMutex.Lock()
+	defer renderedArticleCacheMutex.Unlock()
+	renderedArticleCache = make(map[string]string)
+
+	// Also clear diagram cache since articles may have changed
+	ClearDiagramCache()
+}
+
+// ClearCacheResponse indicates cache was cleared
+type ClearCacheResponse struct {
+	Message string `json:"message"`
+}
+
+// ClearCache manually clears all caches (articles and diagrams)
+//
+//encore:api public method=POST path=/api/cache/clear
+func ClearCache(ctx context.Context) (*ClearCacheResponse, error) {
+	ClearArticleCache()
+	return &ClearCacheResponse{
+		Message: "All caches cleared successfully",
+	}, nil
 }
 
 // ListArticlesHTML returns articles as HTML fragment for HTMX
@@ -228,6 +263,17 @@ func GetArticleHTML(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	// Check if we have a cached rendered version
+	renderedArticleCacheMutex.RLock()
+	cachedHTML, hasCached := renderedArticleCache[slug]
+	renderedArticleCacheMutex.RUnlock()
+
+	if hasCached {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write([]byte(cachedHTML))
+		return
+	}
+
 	// Find the article
 	var article Article
 	err := db.QueryRow(req.Context(), `
@@ -290,6 +336,11 @@ func GetArticleHTML(w http.ResponseWriter, req *http.Request) {
 		imageURL,
 		template.HTMLEscapeString(article.Title),
 		string(buf))
+
+	// Cache the rendered HTML for future requests
+	renderedArticleCacheMutex.Lock()
+	renderedArticleCache[slug] = html
+	renderedArticleCacheMutex.Unlock()
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Write([]byte(html))

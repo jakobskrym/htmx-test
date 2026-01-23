@@ -3,11 +3,14 @@ package content
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"log/slog"
 	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -20,6 +23,12 @@ import (
 	"oss.terrastruct.com/d2/d2themes/d2themescatalog"
 	"oss.terrastruct.com/d2/lib/textmeasure"
 	"oss.terrastruct.com/util-go/go2"
+)
+
+// diagramCache stores rendered SVGs in memory for fast repeated access
+var (
+	diagramCache      = make(map[string]string)
+	diagramCacheMutex sync.RWMutex
 )
 
 // MermaidRenderer renders mermaid code blocks as SVG
@@ -54,30 +63,52 @@ func (r *MermaidRenderer) renderFencedCodeBlock(w util.BufWriter, source []byte,
 	n := node.(*ast.FencedCodeBlock)
 	language := string(n.Language(source))
 
-	// Only process mermaid blocks
-	if language != "mermaid" {
+	// Process both mermaid and d2 blocks
+	if language != "mermaid" && language != "d2" {
 		return ast.WalkContinue, nil
 	}
 
-	// Extract the mermaid code
+	// Extract the code
 	var buf bytes.Buffer
 	lines := n.Lines()
 	for i := 0; i < lines.Len(); i++ {
 		line := lines.At(i)
 		buf.Write(line.Value(source))
 	}
-	mermaidCode := buf.String()
+	code := buf.String()
 
-	// Try to render as SVG
-	svg, err := renderFlowchartToSVG(mermaidCode)
-	if err != nil {
-		// Fallback: render as code block with error message
-		w.WriteString(`<div class="mermaid-error"><pre><code class="language-mermaid">`)
-		w.WriteString(mermaidCode)
-		w.WriteString(`</code></pre><p class="error-message">`)
-		w.WriteString(err.Error())
-		w.WriteString(`</p></div>`)
-		return ast.WalkSkipChildren, nil
+	// Create cache key from content and language
+	cacheKey := generateCacheKey(language, code)
+
+	// Check cache first
+	diagramCacheMutex.RLock()
+	svg, cached := diagramCache[cacheKey]
+	diagramCacheMutex.RUnlock()
+
+	if !cached {
+		var err error
+		// Render based on language
+		if language == "mermaid" {
+			svg, err = renderFlowchartToSVG(code)
+		} else {
+			// Direct D2 rendering
+			svg, err = renderD2ToSVG(code)
+		}
+
+		if err != nil {
+			// Fallback: render as code block with error message
+			w.WriteString(fmt.Sprintf(`<div class="mermaid-error"><pre><code class="language-%s">`, language))
+			w.WriteString(code)
+			w.WriteString(`</code></pre><p class="error-message">`)
+			w.WriteString(err.Error())
+			w.WriteString(`</p></div>`)
+			return ast.WalkSkipChildren, nil
+		}
+
+		// Store in cache
+		diagramCacheMutex.Lock()
+		diagramCache[cacheKey] = svg
+		diagramCacheMutex.Unlock()
 	}
 
 	// Render the SVG
@@ -88,6 +119,19 @@ func (r *MermaidRenderer) renderFencedCodeBlock(w util.BufWriter, source []byte,
 	return ast.WalkSkipChildren, nil
 }
 
+// generateCacheKey creates a unique cache key for a diagram
+func generateCacheKey(language, code string) string {
+	hash := sha256.Sum256([]byte(language + ":" + code))
+	return hex.EncodeToString(hash[:])
+}
+
+// ClearDiagramCache clears the in-memory diagram cache (useful for testing)
+func ClearDiagramCache() {
+	diagramCacheMutex.Lock()
+	defer diagramCacheMutex.Unlock()
+	diagramCache = make(map[string]string)
+}
+
 // renderFlowchartToSVG converts mermaid flowchart syntax to D2 and renders as SVG
 func renderFlowchartToSVG(mermaidCode string) (string, error) {
 	// Convert Mermaid syntax to D2
@@ -96,6 +140,11 @@ func renderFlowchartToSVG(mermaidCode string) (string, error) {
 		return "", err
 	}
 
+	return renderD2ToSVG(d2Code)
+}
+
+// renderD2ToSVG renders D2 code directly to SVG
+func renderD2ToSVG(d2Code string) (string, error) {
 	// Setup D2 rendering
 	ruler, err := textmeasure.NewRuler()
 	if err != nil {
@@ -106,8 +155,9 @@ func renderFlowchartToSVG(mermaidCode string) (string, error) {
 		return d2dagrelayout.DefaultLayout, nil
 	}
 
+	// Use neutral theme with more padding for cleaner look
 	renderOpts := &d2svg.RenderOpts{
-		Pad:     go2.Pointer(int64(5)),
+		Pad:     go2.Pointer(int64(20)),
 		ThemeID: &d2themescatalog.NeutralDefault.ID,
 	}
 

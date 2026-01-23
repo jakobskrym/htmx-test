@@ -555,9 +555,6 @@ body {
 /* Mermaid diagram styling */
 .mermaid-diagram {
     margin: 2rem 0;
-    padding: 2rem;
-    background: var(--bg-alt);
-    border-radius: 8px;
     overflow-x: auto;
 }
 
@@ -566,6 +563,44 @@ body {
     height: auto;
     display: block;
     margin: 0 auto;
+}
+
+/* Override D2 default colors with subtle gray theme */
+.mermaid-diagram svg rect,
+.mermaid-diagram svg polygon,
+.mermaid-diagram svg ellipse,
+.mermaid-diagram svg circle {
+    fill: white !important;
+    stroke: #9ca3af !important;
+    stroke-width: 1.5px !important;
+}
+
+/* Add rounded corners to rectangles */
+.mermaid-diagram svg rect {
+    rx: 6 !important;
+    ry: 6 !important;
+}
+
+.mermaid-diagram svg text {
+    fill: var(--text) !important;
+    font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+}
+
+.mermaid-diagram svg path[stroke] {
+    stroke: #9ca3af !important;
+    stroke-width: 1.5px !important;
+}
+
+.mermaid-diagram svg path[fill]:not([fill="none"]) {
+    fill: #6b7280 !important;
+}
+
+/* Style for connection labels */
+.mermaid-diagram svg text[text-anchor="middle"] {
+    font-size: 13px !important;
+    fill: var(--text-light) !important;
 }
 
 .mermaid-error {
