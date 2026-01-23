@@ -54,6 +54,36 @@ const countries = {
 };
 ```
 
+## Mermaid Diagrams
+
+You can create flowcharts and diagrams:
+
+```mermaid
+graph TD
+    A[Start] --> B{Is it working?}
+    B -->|Yes| C[Great!]
+    B -->|No| D[Debug]
+    D --> B
+    C --> E[Deploy]
+```
+
+And sequence diagrams:
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant Frontend
+    participant Backend
+    participant Database
+    
+    User->>Frontend: Request article
+    Frontend->>Backend: GET /articles
+    Backend->>Database: Query
+    Database-->>Backend: Article data
+    Backend-->>Frontend: JSON response
+    Frontend-->>User: Render article
+```
+
 ## Conclusion
 
 The combination of markdown tables and inline icons (including country flags) creates rich, visual content that''s still easy to write and maintain.',

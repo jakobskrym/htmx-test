@@ -29,6 +29,7 @@ var md = goldmark.New(
 		extension.GFM,         // GitHub Flavored Markdown
 		extension.Typographer, // Smart quotes, dashes
 		NewIconExtension(),    // Custom inline icons
+		NewMermaidExtension(), // Mermaid diagrams
 	),
 	goldmark.WithParserOptions(
 		parser.WithAutoHeadingID(), // Auto-generate heading IDs
