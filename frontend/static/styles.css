@@ -22,13 +22,13 @@
 /* Dark mode variables - applied when checkbox is checked */
 #dark-mode-toggle:checked ~ .home-container,
 #dark-mode-toggle:checked ~ .content-wrapper {
-    --text: #e8e8e8;
-    --text-light: #b0b0b0;
-    --text-lighter: #888888;
-    --bg: #1a1a1a;
-    --bg-alt: #242424;
-    --border: #333333;
-    --border-dark: #444444;
+    --text: #b8b8b8;
+    --text-light: #808080;
+    --text-lighter: #606060;
+    --bg: #050505;
+    --bg-alt: #0d0d0d;
+    --border: #1f1f1f;
+    --border-dark: #2a2a2a;
 }
 
 body {
@@ -630,6 +630,31 @@ body:has(#dark-mode-toggle:checked) {
     stroke-width: 1.5px !important;
 }
 
+/* Dark mode diagram styles */
+#dark-mode-toggle:checked ~ .home-container .mermaid-diagram svg rect,
+#dark-mode-toggle:checked ~ .home-container .mermaid-diagram svg polygon,
+#dark-mode-toggle:checked ~ .home-container .mermaid-diagram svg ellipse,
+#dark-mode-toggle:checked ~ .home-container .mermaid-diagram svg circle,
+#dark-mode-toggle:checked ~ .content-wrapper .mermaid-diagram svg rect,
+#dark-mode-toggle:checked ~ .content-wrapper .mermaid-diagram svg polygon,
+#dark-mode-toggle:checked ~ .content-wrapper .mermaid-diagram svg ellipse,
+#dark-mode-toggle:checked ~ .content-wrapper .mermaid-diagram svg circle {
+    fill: transparent !important;
+    stroke: #4a4a4a !important;
+    stroke-width: 1.5px !important;
+}
+
+#dark-mode-toggle:checked ~ .home-container .mermaid-diagram svg path[fill]:not([fill="none"]),
+#dark-mode-toggle:checked ~ .content-wrapper .mermaid-diagram svg path[fill]:not([fill="none"]) {
+    fill: #4a4a4a !important;
+}
+
+#dark-mode-toggle:checked ~ .home-container .mermaid-diagram svg path[stroke],
+#dark-mode-toggle:checked ~ .content-wrapper .mermaid-diagram svg path[stroke] {
+    stroke: #4a4a4a !important;
+    stroke-width: 1.5px !important;
+}
+
 /* Remove outer border from diagrams */
 .mermaid-diagram svg > rect:first-child {
     stroke: none !important;
@@ -656,6 +681,33 @@ body:has(#dark-mode-toggle:checked) {
 
 .mermaid-diagram svg path[fill]:not([fill="none"]) {
     fill: #6b7280 !important;
+}
+
+/* Dark mode overrides for all diagram elements */
+#dark-mode-toggle:checked ~ .home-container .mermaid-diagram svg path,
+#dark-mode-toggle:checked ~ .content-wrapper .mermaid-diagram svg path {
+    stroke: #6a6a6a !important;
+}
+
+#dark-mode-toggle:checked ~ .home-container .mermaid-diagram svg path[stroke],
+#dark-mode-toggle:checked ~ .content-wrapper .mermaid-diagram svg path[stroke] {
+    stroke: #6a6a6a !important;
+    stroke-width: 1.5px !important;
+}
+
+#dark-mode-toggle:checked ~ .home-container .mermaid-diagram svg path[fill]:not([fill="none"]),
+#dark-mode-toggle:checked ~ .content-wrapper .mermaid-diagram svg path[fill]:not([fill="none"]) {
+    fill: #6a6a6a !important;
+}
+
+#dark-mode-toggle:checked ~ .home-container .mermaid-diagram svg line,
+#dark-mode-toggle:checked ~ .content-wrapper .mermaid-diagram svg line {
+    stroke: #6a6a6a !important;
+}
+
+#dark-mode-toggle:checked ~ .home-container .mermaid-diagram svg polyline,
+#dark-mode-toggle:checked ~ .content-wrapper .mermaid-diagram svg polyline {
+    stroke: #6a6a6a !important;
 }
 
 /* Style for connection labels */
