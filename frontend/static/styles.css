@@ -1250,3 +1250,193 @@ dialog#delete-dialog::backdrop {
 .dialog-btn-delete:hover {
     background: #dc2626;
 }
+
+/* Article Actions Bar */
+.article-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 3rem auto 2rem auto;
+    max-width: 800px;
+}
+
+.article-actions-bar {
+    display: flex;
+    gap: 1rem;
+    padding: 0 0 2rem 0;
+    align-items: center;
+    justify-content: center;
+    max-width: 800px;
+    margin: 0 auto;
+}
+
+.action-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.5rem;
+    border: 2px solid var(--border);
+    border-radius: 50px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.action-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* Like button using checkbox */
+.like-checkbox {
+    display: none;
+}
+
+.like-btn {
+    border-color: var(--border);
+}
+
+.like-btn .heart-icon {
+    transition: all 0.3s ease;
+}
+
+.like-btn:hover .heart-icon {
+    fill: url(#heart-gradient);
+    animation: heartSway 0.8s ease-in-out infinite;
+}
+
+@keyframes heartSway {
+    0%, 100% { transform: rotate(-5deg); }
+    50% { transform: rotate(5deg); }
+}
+
+.like-checkbox:checked + .like-btn {
+    border-color: #ef4444;
+    background: #ef4444;
+    color: white;
+}
+
+.like-checkbox:checked + .like-btn .heart-icon {
+    fill: white;
+    stroke: none;
+    animation: heartSway 0.8s ease-in-out infinite;
+}
+
+/* Define gradient for heart */
+@supports (fill: url(#heart-gradient)) {
+    .like-btn:hover .heart-icon {
+        stroke: none;
+    }
+}
+
+/* Share button with details/summary */
+.share-details {
+    position: relative;
+}
+
+.share-details summary {
+    list-style: none;
+}
+
+.share-details summary::-webkit-details-marker {
+    display: none;
+}
+
+.share-btn:hover {
+    border-color: var(--primary);
+    background: #f5f3ff;
+    color: var(--primary);
+}
+
+.share-details[open] .share-btn {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: white;
+}
+
+.share-menu {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    left: 0;
+    background: var(--bg);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+    padding: 0.5rem;
+    min-width: 200px;
+    z-index: 100;
+    animation: slideDown 0.2s ease;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.share-option {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    color: var(--text);
+    text-decoration: none;
+    border-radius: 8px;
+    transition: all 0.2s ease;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    width: 100%;
+    text-align: left;
+    font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.share-option:hover {
+    background: var(--bg-alt);
+    color: var(--primary);
+}
+
+.share-option svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+
+.action-btn svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+}
+
+.action-label {
+    white-space: nowrap;
+}
+
+/* Dark mode adjustments for action buttons */
+#dark-mode-toggle:checked ~ .content-wrapper .like-btn:hover {
+    background: #2d1515;
+    color: #fca5a5;
+}
+
+#dark-mode-toggle:checked ~ .content-wrapper .share-btn:hover {
+    background: #1e1b2e;
+    color: #a78bfa;
+}
+
+#dark-mode-toggle:checked ~ .content-wrapper .share-details[open] .share-btn {
+    background: var(--primary);
+}
+
+#dark-mode-toggle:checked ~ .content-wrapper .share-menu {
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
