@@ -557,6 +557,19 @@ func PreviewMarkdown(w http.ResponseWriter, req *http.Request) {
 	w.Write([]byte(html))
 }
 
+func getBorderStyle(border string) string {
+	switch border {
+	case "solid":
+		return "border-style: solid;"
+	case "dashed":
+		return "border-style: dashed;"
+	case "none":
+		return "border-style: none;"
+	default:
+		return "border-style: solid;"
+	}
+}
+
 // ListArticlesHTML returns articles as HTML fragment for HTMX
 //
 //encore:api public raw method=GET path=/htmx/articles
@@ -721,28 +734,56 @@ func GetArticleHTML(w http.ResponseWriter, req *http.Request) {
 
 	stampsHTML := ""
 	for _, stamp := range stamps {
-		svgContent := iconSVGs[stamp.Icon]
-		fillStyle := "none"
-		strokeStyle := stamp.Color
-		if stamp.Style == "filled" {
-			fillStyle = stamp.Color
-			strokeStyle = "none"
+		aliasUpper := strings.ToUpper(template.HTMLEscapeString(stamp.Alias))
+
+		// Generate icon HTML (SVG or flag image)
+		var iconHTML string
+		if strings.HasPrefix(stamp.Icon, "flag:") {
+			// Extract flag code (e.g., "flag:us" -> "us")
+			flagCode := strings.TrimPrefix(stamp.Icon, "flag:")
+			iconHTML = fmt.Sprintf(`<img src="/assets/flags/1x1/%s.svg" alt="%s flag" style="width: 100%%; height: 100%%; object-fit: cover;">`,
+				template.HTMLEscapeString(flagCode), template.HTMLEscapeString(flagCode))
+		} else {
+			svgContent := iconSVGs[stamp.Icon]
+			fillStyle := "none"
+			strokeStyle := stamp.Color
+			if stamp.Style == "filled" {
+				fillStyle = stamp.Color
+				strokeStyle = "none"
+			}
+			iconHTML = fmt.Sprintf(`<svg class="stamp-icon stamp-style-%s" viewBox="0 0 24 24" width="32" height="32" 
+				     style="fill: %s; stroke: %s; stroke-width: 2;">
+					%s
+				</svg>`,
+				template.HTMLEscapeString(stamp.Style), fillStyle, strokeStyle, svgContent)
 		}
 
-		aliasUpper := strings.ToUpper(template.HTMLEscapeString(stamp.Alias))
+		// Generate alias HTML (SVG textPath for circle, regular div for others)
+		var aliasHTML string
+		if stamp.Shape == "circle" {
+			// Use SVG textPath for arcing text on circles - arc goes along bottom of circle
+			aliasHTML = fmt.Sprintf(`<svg class="stamp-alias-svg" viewBox="0 0 100 100" style="position: absolute; top: 0; left: 0; width: 100%%; height: 100%%; pointer-events: none;">
+				<defs>
+					<path id="alias-path-%d" d="M 20,75 A 30,30 0 0,0 80,75" />
+				</defs>
+				<text style="fill: %s; font-size: 7px; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; text-anchor: middle;">
+					<textPath href="#alias-path-%d" startOffset="50%%">%s</textPath>
+				</text>
+			</svg>`, stamp.ID, template.HTMLEscapeString(stamp.Color), stamp.ID, aliasUpper)
+		} else {
+			aliasHTML = fmt.Sprintf(`<div class="stamp-alias" style="color: %s;">%s</div>`,
+				template.HTMLEscapeString(stamp.Color), aliasUpper)
+		}
 
 		stampsHTML += fmt.Sprintf(`
 			<div class="graffiti-stamp stamp-shape-%s stamp-border-%s" 
 			     style="left: %f%%; top: %f%%;"
 			     title="%s">
-				<div class="stamp-badge" style="border-color: %s; %s">
+				<div class="stamp-badge" style="border-color: %s; %s position: relative;">
 					<div class="stamp-icon-container" style="border-color: %s; %s">
-						<svg class="stamp-icon stamp-style-%s" viewBox="0 0 24 24" width="32" height="32" 
-						     style="fill: %s; stroke: %s; stroke-width: 2;">
-							%s
-						</svg>
+						%s
 					</div>
-					<div class="stamp-alias" style="color: %s;">%s</div>
+					%s
 				</div>
 			</div>
 		`, template.HTMLEscapeString(stamp.Shape),
@@ -753,26 +794,9 @@ func GetArticleHTML(w http.ResponseWriter, req *http.Request) {
 			getBorderStyle(stamp.Border),
 			template.HTMLEscapeString(stamp.Color),
 			getBorderStyle(stamp.Border),
-			template.HTMLEscapeString(stamp.Style),
-			fillStyle,
-			strokeStyle,
-			svgContent,
-			template.HTMLEscapeString(stamp.Color),
-			aliasUpper)
+			iconHTML,
+			aliasHTML)
 	}
-
-func getBorderStyle(border string) string {
-	switch border {
-	case "solid":
-		return "border-style: solid;"
-	case "dashed":
-		return "border-style: dashed;"
-	case "none":
-		return "border-style: none;"
-	default:
-		return "border-style: solid;"
-	}
-}
 
 	html := fmt.Sprintf(`
 		<div class="article-header">

@@ -500,19 +500,28 @@
                 if (iconContainer) {
                     iconContainer.style.borderColor = stampConfig.color;
                     iconContainer.style.borderStyle = borderStyle;
-                }
-                
-                const icon = cursor.querySelector('.stamp-icon');
-                if (icon) {
-                    icon.innerHTML = iconSVGs[stampConfig.icon];
-                    icon.className = `stamp-icon stamp-style-${stampConfig.style}`;
-                    if (stampConfig.style === 'filled') {
-                        icon.style.fill = stampConfig.color;
-                        icon.style.stroke = 'none';
+                    
+                    // Update icon or flag
+                    if (stampConfig.type === 'flag') {
+                        fetch(`/assets/flags/1x1/${stampConfig.flag}.svg`)
+                            .then(r => r.text())
+                            .then(svg => {
+                                iconContainer.innerHTML = `<img src="/assets/flags/1x1/${stampConfig.flag}.svg" alt="${stampConfig.flag} flag" style="width: 100%; height: 100%; object-fit: cover;">`;
+                            });
                     } else {
-                        icon.style.fill = 'none';
-                        icon.style.stroke = stampConfig.color;
-                        icon.style.strokeWidth = '2';
+                        const icon = iconContainer.querySelector('.stamp-icon');
+                        if (icon) {
+                            icon.innerHTML = iconSVGs[stampConfig.icon];
+                            icon.className = `stamp-icon stamp-style-${stampConfig.style}`;
+                            if (stampConfig.style === 'filled') {
+                                icon.style.fill = stampConfig.color;
+                                icon.style.stroke = 'none';
+                            } else {
+                                icon.style.fill = 'none';
+                                icon.style.stroke = stampConfig.color;
+                                icon.style.strokeWidth = '2';
+                            }
+                        }
                     }
                 }
             }
@@ -548,12 +557,8 @@
                 const previewIcon = preview.querySelector('.preview-icon');
                 
                 if (stampConfig.type === 'flag') {
-                    // Load flag SVG
-                    fetch(`/assets/flags/1x1/${stampConfig.flag}.svg`)
-                        .then(r => r.text())
-                        .then(svg => {
-                            previewIcon.outerHTML = svg.replace('<svg', `<svg class="preview-icon"`);
-                        });
+                    // Load flag as img
+                    iconContainer.innerHTML = `<img src="/assets/flags/1x1/${stampConfig.flag}.svg" alt="${stampConfig.flag} flag" style="width: 100%; height: 100%; object-fit: cover;">`;
                 } else {
                     previewIcon.innerHTML = iconSVGs[stampConfig.icon];
                     previewIcon.className = `preview-icon stamp-style-${stampConfig.style}`;
@@ -603,23 +608,28 @@
             iconContainer.style.borderColor = stampConfig.color;
             iconContainer.style.borderStyle = borderStyle;
             
-            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-            svg.setAttribute('class', 'stamp-icon stamp-style-' + stampConfig.style);
-            svg.setAttribute('viewBox', '0 0 24 24');
-            svg.setAttribute('width', '32');
-            svg.setAttribute('height', '32');
-            svg.innerHTML = iconSVGs[stampConfig.icon];
-            
-            if (stampConfig.style === 'filled') {
-                svg.style.fill = stampConfig.color;
-                svg.style.stroke = 'none';
+            // Add icon or flag
+            if (stampConfig.type === 'flag') {
+                iconContainer.innerHTML = `<img src="/assets/flags/1x1/${stampConfig.flag}.svg" alt="${stampConfig.flag} flag" style="width: 100%; height: 100%; object-fit: cover;">`;
             } else {
-                svg.style.fill = 'none';
-                svg.style.stroke = stampConfig.color;
-                svg.style.strokeWidth = '2';
+                const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                svg.setAttribute('class', 'stamp-icon stamp-style-' + stampConfig.style);
+                svg.setAttribute('viewBox', '0 0 24 24');
+                svg.setAttribute('width', '32');
+                svg.setAttribute('height', '32');
+                svg.innerHTML = iconSVGs[stampConfig.icon];
+                
+                if (stampConfig.style === 'filled') {
+                    svg.style.fill = stampConfig.color;
+                    svg.style.stroke = 'none';
+                } else {
+                    svg.style.fill = 'none';
+                    svg.style.stroke = stampConfig.color;
+                    svg.style.strokeWidth = '2';
+                }
+                
+                iconContainer.appendChild(svg);
             }
-            
-            iconContainer.appendChild(svg);
             badge.appendChild(iconContainer);
             previewStamp.appendChild(badge);
             
@@ -652,7 +662,12 @@
             // Submit stamp
             const formData = new URLSearchParams();
             formData.append('alias', alias);
-            formData.append('icon', stampConfig.icon);
+            // Send icon as "flag:code" if flag type, otherwise just the icon name
+            if (stampConfig.type === 'flag') {
+                formData.append('icon', 'flag:' + stampConfig.flag);
+            } else {
+                formData.append('icon', stampConfig.icon);
+            }
             formData.append('color', stampConfig.color);
             formData.append('style', stampConfig.style);
             formData.append('border', stampConfig.border);
