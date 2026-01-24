@@ -317,21 +317,18 @@ func PreviewMarkdown(w http.ResponseWriter, req *http.Request) {
 		author = "Anonymous"
 	}
 
-	// Build the article-style HTML
-	var html string
-	if title != "" || description != "" {
-		html = fmt.Sprintf(`
-		<div class="article-header">
-			<h2>%s</h2>
-			<p class="article-description">%s</p>
-			<div class="article-meta">
-				<span>%s</span>
-				<span>%s</span>
-				<span>5 min</span>
-			</div>
+	// Always build the article-style HTML with header
+	html := fmt.Sprintf(`
+	<div class="article-header">
+		<h2>%s</h2>
+		<p class="article-description">%s</p>
+		<div class="article-meta">
+			<span>%s</span>
+			<span>%s</span>
+			<span>5 min</span>
 		</div>
-		`, title, template.HTMLEscapeString(description), template.HTMLEscapeString(author), time.Now().Format("Jan 2, 2006"))
-	}
+	</div>
+	`, title, template.HTMLEscapeString(description), template.HTMLEscapeString(author), time.Now().Format("Jan 2, 2006"))
 
 	if imageURL != "" {
 		html += fmt.Sprintf(`
