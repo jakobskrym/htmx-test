@@ -3,6 +3,7 @@ package content
 import (
 	"bytes"
 	"context"
+	"embed"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -19,6 +20,9 @@ import (
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/renderer/html"
 )
+
+//go:embed assets/*
+var assetsFS embed.FS
 
 var db = sqldb.NewDatabase("content", sqldb.DatabaseConfig{
 	Migrations: "./migrations",
@@ -195,6 +199,108 @@ func ClearCache(ctx context.Context) (*ClearCacheResponse, error) {
 	return &ClearCacheResponse{
 		Message: "All caches cleared successfully",
 	}, nil
+}
+
+// ServeAssets serves static assets (icons and flags) for use in diagrams
+//
+//encore:api public raw method=GET path=/assets/*path
+func ServeAssets(w http.ResponseWriter, req *http.Request) {
+	path := req.URL.Path[len("/assets/"):]
+
+	// Read the file from embedded assets
+	data, err := assetsFS.ReadFile("assets/" + path)
+	if err != nil {
+		http.Error(w, "Not found", http.StatusNotFound)
+		return
+	}
+
+	// Set content type based on extension
+	ext := path[strings.LastIndex(path, "."):]
+	switch ext {
+	case ".svg":
+		w.Header().Set("Content-Type", "image/svg+xml")
+	case ".png":
+		w.Header().Set("Content-Type", "image/png")
+	case ".jpg", ".jpeg":
+		w.Header().Set("Content-Type", "image/jpeg")
+	default:
+		w.Header().Set("Content-Type", "application/octet-stream")
+	}
+
+	w.Write(data)
+}
+
+// PreviewMarkdown renders markdown to HTML for preview
+//
+//encore:api public raw method=POST path=/api/preview
+func PreviewMarkdown(w http.ResponseWriter, req *http.Request) {
+	// Parse form data
+	if err := req.ParseForm(); err != nil {
+		http.Error(w, "Invalid request", http.StatusBadRequest)
+		return
+	}
+
+	title := req.FormValue("title")
+	description := req.FormValue("description")
+	imageURL := req.FormValue("image_url")
+	markdown := req.FormValue("markdown")
+
+	if markdown == "" {
+		// Return empty if no content
+		w.Header().Set("Content-Type", "text/html")
+		w.Write([]byte(""))
+		return
+	}
+
+	// Render markdown to HTML
+	var buf bytes.Buffer
+	if err := md.Convert([]byte(markdown), &buf); err != nil {
+		http.Error(w, "Failed to render markdown", http.StatusInternalServerError)
+		return
+	}
+
+	// Process title through markdown for icon support (inline elements only)
+	var titleBuffer bytes.Buffer
+	if title != "" {
+		if err := md.Convert([]byte(title), &titleBuffer); err == nil {
+			// Remove the <p> tags that goldmark adds
+			titleHTML := strings.TrimPrefix(titleBuffer.String(), "<p>")
+			title = strings.TrimSuffix(titleHTML, "</p>\n")
+		}
+	}
+
+	// Build the article-style HTML
+	var html string
+	if title != "" || description != "" {
+		html = fmt.Sprintf(`
+		<div class="article-header">
+			<h2>%s</h2>
+			<p class="article-description">%s</p>
+			<div class="article-meta">
+				<span>Preview Mode</span>
+				<span>%s</span>
+				<span>5 min</span>
+			</div>
+		</div>
+		`, title, template.HTMLEscapeString(description), time.Now().Format("Jan 2, 2006"))
+	}
+
+	if imageURL != "" {
+		html += fmt.Sprintf(`
+		<div class="article-image">
+			<img src="%s" alt="Article image" loading="lazy">
+		</div>
+		`, template.HTMLEscapeString(imageURL))
+	}
+
+	html += fmt.Sprintf(`
+	<div class="article-content markdown-content">
+		%s
+	</div>
+	`, buf.String())
+
+	w.Header().Set("Content-Type", "text/html")
+	w.Write([]byte(html))
 }
 
 // ListArticlesHTML returns articles as HTML fragment for HTMX

@@ -4,14 +4,18 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
 
+	"encore.dev"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/renderer"
@@ -132,6 +136,52 @@ func ClearDiagramCache() {
 	diagramCache = make(map[string]string)
 }
 
+// preprocessD2Icons converts our icon syntax to D2's native icon property
+func preprocessD2Icons(code string) string {
+	// Pattern to match icon syntax in labels: "id: Label :icon-name: {"
+	iconPattern := regexp.MustCompile(`(\w+):\s*([^{]*):([a-z0-9.-]+):\s*\{`)
+
+	// Get base URL for assets
+	baseURL := "http://localhost:4000" // Default for local development
+	if meta := encore.Meta(); meta.Environment.Type != encore.EnvDevelopment {
+		baseURL = meta.APIBaseURL.String()
+	}
+
+	// Replace with D2's icon property
+	processed := iconPattern.ReplaceAllStringFunc(code, func(match string) string {
+		parts := iconPattern.FindStringSubmatch(match)
+		if len(parts) != 4 {
+			return match
+		}
+
+		id := parts[1]
+		label := strings.TrimSpace(parts[2])
+		iconName := parts[3]
+
+		// Determine icon path
+		var iconPath string
+		if strings.HasPrefix(iconName, "country-") {
+			// Flag icon
+			countryCode := strings.TrimPrefix(iconName, "country-")
+			iconPath = fmt.Sprintf("%s/assets/flags/1x1/%s.svg", baseURL, countryCode)
+		} else if strings.HasPrefix(iconName, "logo-") {
+			// Company logo - use logo.dev API
+			domain := strings.TrimPrefix(iconName, "logo-")
+			iconPath = fmt.Sprintf("https://img.logo.dev/%s?token=pk_Yl5FRo2LS06gT3N0Z2HS_Q&format=png&size=48&retina=true", domain)
+		} else if strings.HasSuffix(iconName, "-icon") {
+			// Custom icon
+			iconPath = fmt.Sprintf("%s/assets/icons/%s.svg", baseURL, iconName)
+		} else {
+			return match
+		}
+
+		// Build D2 syntax with icon
+		return fmt.Sprintf("%s: %s {\n  icon: %s\n", id, label, iconPath)
+	})
+
+	return processed
+}
+
 // renderFlowchartToSVG converts mermaid flowchart syntax to D2 and renders as SVG
 func renderFlowchartToSVG(mermaidCode string) (string, error) {
 	// Convert Mermaid syntax to D2
@@ -145,6 +195,9 @@ func renderFlowchartToSVG(mermaidCode string) (string, error) {
 
 // renderD2ToSVG renders D2 code directly to SVG
 func renderD2ToSVG(d2Code string) (string, error) {
+	// Preprocess to convert icon syntax to D2's native icon property
+	d2Code = preprocessD2Icons(d2Code)
+
 	// Setup D2 rendering
 	ruler, err := textmeasure.NewRuler()
 	if err != nil {
@@ -181,6 +234,7 @@ func renderD2ToSVG(d2Code string) (string, error) {
 		return "", fmt.Errorf("D2 render error: %w", err)
 	}
 
+	// Return the SVG directly (D2 handles icons natively)
 	return string(svg), nil
 }
 
@@ -318,4 +372,159 @@ func (e *MermaidExtension) Extend(m goldmark.Markdown) {
 // NewMermaidExtension creates a new MermaidExtension
 func NewMermaidExtension() goldmark.Extender {
 	return &MermaidExtension{}
+}
+
+// injectIconsIntoSVG processes SVG and replaces text elements containing icon syntax with foreignObject
+func injectIconsIntoSVG(svgContent string) string {
+	// Find all text elements that contain icon syntax
+	textRegex := regexp.MustCompile(`(<text[^>]*>)(.*?)(<\/text>)`)
+
+	return textRegex.ReplaceAllStringFunc(svgContent, func(match string) string {
+		// Extract text content
+		contentRegex := regexp.MustCompile(`<text[^>]*>(.*?)</text>`)
+		contentMatches := contentRegex.FindStringSubmatch(match)
+		if len(contentMatches) < 2 {
+			return match
+		}
+
+		textContent := contentMatches[1]
+
+		// Check if text contains icon syntax
+		iconRegex := regexp.MustCompile(`:([a-zA-Z0-9_.-]+):`)
+		if !iconRegex.MatchString(textContent) {
+			return match
+		}
+
+		// Extract text attributes (x, y, etc.)
+		attrRegex := regexp.MustCompile(`<text([^>]*)>`)
+		attrMatches := attrRegex.FindStringSubmatch(match)
+		if len(attrMatches) < 2 {
+			return match
+		}
+
+		attrs := attrMatches[1]
+
+		// Extract x and y coordinates
+		xRegex := regexp.MustCompile(`x="([^"]*)"`)
+		yRegex := regexp.MustCompile(`y="([^"]*)"`)
+		textAnchorRegex := regexp.MustCompile(`text-anchor="([^"]*)"`)
+
+		xMatch := xRegex.FindStringSubmatch(attrs)
+		yMatch := yRegex.FindStringSubmatch(attrs)
+
+		if len(xMatch) < 2 || len(yMatch) < 2 {
+			return match
+		}
+
+		x := xMatch[1]
+		y := yMatch[1]
+
+		// Get text-anchor (default is start)
+		textAnchor := "start"
+		if textAnchorMatch := textAnchorRegex.FindStringSubmatch(attrs); len(textAnchorMatch) >= 2 {
+			textAnchor = textAnchorMatch[1]
+		}
+
+		// Process the text to include icons
+		processedHTML := processTextWithIcons(textContent)
+
+		// If no icons were successfully processed, return original text element
+		if processedHTML == "" {
+			return match
+		}
+
+		// Adjust alignment based on text-anchor
+		alignItems := "center"
+		transformX := "0"
+		switch textAnchor {
+		case "middle":
+			transformX = "-50%"
+		case "end":
+			transformX = "-100%"
+		}
+
+		// Replace text element with foreignObject containing HTML with icons
+		// Use a large width with white-space: nowrap to prevent wrapping
+		return fmt.Sprintf(`<foreignObject x="%s" y="%s" width="1000" height="50" style="overflow: visible; pointer-events: none;">
+			<div xmlns="http://www.w3.org/1999/xhtml" style="font-size: 16px; font-family: 'Source Sans Pro', sans-serif; display: inline-flex; align-items: %s; gap: 3px; white-space: nowrap; transform: translate(%s, -50%%);">
+				%s
+			</div>
+		</foreignObject>`, x, y, alignItems, transformX, processedHTML)
+	})
+}
+
+// processTextWithIcons converts text with icon syntax to HTML with embedded icons
+func processTextWithIcons(text string) string {
+	iconRegex := regexp.MustCompile(`:([a-zA-Z0-9_.-]+):`)
+
+	// Keep track of whether we successfully replaced any icons
+	hasIcons := false
+	result := iconRegex.ReplaceAllStringFunc(text, func(match string) string {
+		iconName := strings.Trim(match, ":")
+		iconHTML := getIconHTML(iconName)
+		if iconHTML != "" {
+			hasIcons = true
+			return iconHTML
+		}
+		return match
+	})
+
+	// If no icons were found or replaced, return empty to skip this text element
+	if !hasIcons {
+		return ""
+	}
+
+	return result
+}
+
+// getIconHTML retrieves icon as HTML suitable for embedding in foreignObject
+func getIconHTML(iconName string) string {
+	// Check if this is a country flag
+	if regexp.MustCompile(`^country-([a-z]{2})(-1x1)?$`).MatchString(iconName) {
+		countryRegex := regexp.MustCompile(`^country-([a-z]{2})(-1x1)?$`)
+		matches := countryRegex.FindStringSubmatch(iconName)
+		if matches != nil {
+			countryCode := matches[1]
+			format := "4x3"
+			if matches[2] == "-1x1" {
+				format = "1x1"
+			}
+			iconPath := filepath.Join("content", "assets", "flags", format, countryCode+".svg")
+			if data, err := os.ReadFile(iconPath); err == nil {
+				// Return inline SVG with proper sizing for flags
+				svgContent := string(data)
+				// Make flags smaller and ensure they're inline
+				svgContent = regexp.MustCompile(`<svg[^>]*>`).ReplaceAllString(svgContent, `<svg width="18" height="13" style="display: inline-block; margin-right: 2px; flex-shrink: 0;"`)
+				return svgContent
+			}
+		}
+	}
+
+	// Check if this is a company logo
+	if regexp.MustCompile(`^logo-[a-zA-Z0-9.-]+\.[a-z]{2,}$`).MatchString(iconName) {
+		logoRegex := regexp.MustCompile(`^logo-([a-zA-Z0-9.-]+\.[a-z]{2,})$`)
+		if matches := logoRegex.FindStringSubmatch(iconName); matches != nil {
+			domain := matches[1]
+			logoURL := "https://img.logo.dev/" + domain + "?token=pk_Yl5FRo2LS06gT3N0Z2HS_Q&format=png&size=48&retina=true"
+			return fmt.Sprintf(`<img src="%s" width="18" height="18" style="display: inline-block; margin-right: 2px; flex-shrink: 0;" alt="%s" />`, logoURL, domain)
+		}
+	}
+
+	// Try regular icons
+	extensions := []string{".svg", ".png", ".jpg", ".jpeg", ".gif"}
+	for _, ext := range extensions {
+		testPath := filepath.Join("content", "assets", "icons", iconName+ext)
+		if data, err := os.ReadFile(testPath); err == nil {
+			if ext == ".svg" {
+				svgContent := string(data)
+				svgContent = regexp.MustCompile(`<svg[^>]*>`).ReplaceAllString(svgContent, `<svg width="18" height="18" style="display: inline-block; margin-right: 2px; flex-shrink: 0;"`)
+				return svgContent
+			}
+			// For other formats, create data URL
+			dataURL := fmt.Sprintf("data:image/%s;base64,%s", ext[1:], base64.StdEncoding.EncodeToString(data))
+			return fmt.Sprintf(`<img src="%s" width="18" height="18" style="display: inline-block; margin-right: 2px; flex-shrink: 0;" alt="%s" />`, dataURL, iconName)
+		}
+	}
+
+	return ""
 }

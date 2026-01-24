@@ -28,6 +28,12 @@ func Serve(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	// Serve the preview page
+	if req.URL.Path == "/preview" {
+		serveFile(w, req, "static/preview.html")
+		return
+	}
+
 	// In development, serve from filesystem for hot reload
 	// In production, serve from embedded files
 	if encore.Meta().Environment.Type == encore.EnvDevelopment {

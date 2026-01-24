@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Markdown Preview - HTMX Blog</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+
+        .preview-container {
+            display: flex;
+            height: 100vh;
+            gap: 0;
+            margin: 0;
+        }
+
+        .editor-pane {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            background: #0d1117;
+            min-width: 200px;
+        }
+
+        .preview-pane {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            min-width: 200px;
+        }
+
+        .resize-handle {
+            width: 8px;
+            background: #1c2128;
+            cursor: col-resize;
+            position: relative;
+            flex-shrink: 0;
+            transition: background 0.2s;
+        }
+
+        .resize-handle:hover {
+            background: #30363d;
+        }
+
+        .resize-handle::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 2px;
+            height: 40px;
+            background: #484f58;
+            border-radius: 2px;
+        }
+
+        .resize-handle.dragging {
+            background: #58a6ff;
+        }
+
+        .pane-content {
+            flex: 1;
+            overflow: auto;
+        }
+
+        #markdown-input {
+            width: 100%;
+            height: 100%;
+            padding: 20px;
+            border: none;
+            font-family: 'JetBrains Mono', 'Fira Code', 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 14px;
+            line-height: 1.8;
+            resize: none;
+            outline: none;
+            box-sizing: border-box;
+            background: #0d1117;
+            color: #c9d1d9;
+            caret-color: #58a6ff;
+            tab-size: 4;
+        }
+
+        #markdown-input::placeholder {
+            color: #6e7681;
+        }
+
+        #markdown-input::selection {
+            background: #1f6feb40;
+        }
+
+        .editor-inputs {
+            display: flex;
+            flex-direction: column;
+            background: #0d1117;
+            border-bottom: 1px solid #1c2128;
+        }
+
+        .editor-input-group {
+            padding: 16px 20px;
+            border-bottom: 1px solid #1c2128;
+        }
+
+        .editor-input-group:last-child {
+            border-bottom: none;
+        }
+
+        .editor-input-group input {
+            width: 100%;
+            padding: 0;
+            border: none;
+            outline: none;
+            background: transparent;
+            color: #c9d1d9;
+            font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+
+        .editor-input-group input::placeholder {
+            color: #6e7681;
+        }
+
+        .editor-input-group input::selection {
+            background: #1f6feb40;
+        }
+
+        .editor-input-group input[name="title"] {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        #preview-output {
+            min-height: 100%;
+            box-sizing: border-box;
+        }
+
+        #preview-output .article-header {
+            padding: 40px 40px 0 40px;
+        }
+
+        #preview-output .article-image {
+            margin: 20px 0 0 0;
+            padding: 0;
+        }
+
+        #preview-output .article-content {
+            padding: 0 40px 40px 40px;
+        }
+
+        .htmx-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 8px 16px;
+            background: white;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            opacity: 0;
+            transition: opacity 200ms ease-in;
+            z-index: 1000;
+        }
+
+        .htmx-request .htmx-indicator {
+            opacity: 1;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #cbd5e1;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <span class="htmx-indicator"><span class="spinner"></span> Rendering...</span>
+
+    <div class="preview-container">
+        <div class="editor-pane">
+            <div class="editor-inputs">
+                <div class="editor-input-group">
+                    <input 
+                        type="text" 
+                        name="title" 
+                        id="title-input"
+                        placeholder="Article title..."
+                        value="Getting Started with Markdown"
+                    >
+                </div>
+                <div class="editor-input-group">
+                    <input 
+                        type="text" 
+                        name="description" 
+                        id="description-input"
+                        placeholder="Article description..."
+                        value="A comprehensive guide to writing beautiful markdown content"
+                    >
+                </div>
+                <div class="editor-input-group">
+                    <input 
+                        type="text" 
+                        name="image_url" 
+                        id="image-input"
+                        placeholder="Image URL (optional)..."
+                        value="https://picsum.photos/seed/preview/1200/600"
+                    >
+                </div>
+            </div>
+            <div class="pane-content">
+                <textarea 
+                    id="markdown-input" 
+                    name="markdown"
+                    placeholder="Type your markdown here..."
+                    hx-post="/api/preview"
+                    hx-trigger="keyup changed delay:500ms"
+                    hx-target="#preview-output"
+                    hx-swap="innerHTML"
+                    hx-indicator=".htmx-indicator"
+                ># Welcome to Markdown Preview!
+
+This is a **real-time** markdown editor. Start typing to see the preview update automatically.
+
+## Features
+
+- Live preview as you type
+- Support for **all** markdown features
+- Diagrams with Mermaid and D2 syntax
+- Icons: :logo-github.com: :country-se:
+- Code highlighting
+
+## Try a D2 Diagram
+
+```d2
+client: Client :logo-github.com: {
+  style.font-size: 25
+}
+server: Server :logo-aws.com: {
+  style.font-size: 25
+}
+
+client -> server: API Request {
+  style.animated: true
+}
+```
+
+## Try Mermaid
+
+```mermaid
+graph LR
+    A[Start] --> B{Decision}
+    B -->|Yes| C[Action 1]
+    B -->|No| D[Action 2]
+    C --> E[End]
+    D --> E
+```
+
+Happy writing! ✨</textarea>
+            </div>
+        </div>
+
+        <div class="resize-handle"></div>
+
+        <div class="preview-pane">
+            <div class="pane-content">
+                <div id="preview-output" class="markdown-content">
+                    <p>Loading preview...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize preview on load
+        window.addEventListener('DOMContentLoaded', () => {
+            const textarea = document.getElementById('markdown-input');
+            // Trigger immediately to render initial content
+            setTimeout(() => {
+                updatePreview();
+            }, 100);
+
+            // Add listeners to all inputs
+            document.getElementById('title-input').addEventListener('input', debounce(updatePreview, 500));
+            document.getElementById('description-input').addEventListener('input', debounce(updatePreview, 500));
+            document.getElementById('image-input').addEventListener('input', debounce(updatePreview, 500));
+            textarea.addEventListener('input', debounce(updatePreview, 500));
+        });
+
+        function updatePreview() {
+            const title = document.getElementById('title-input').value;
+            const description = document.getElementById('description-input').value;
+            const imageUrl = document.getElementById('image-input').value;
+            const markdown = document.getElementById('markdown-input').value;
+
+            const formData = new URLSearchParams();
+            formData.append('title', title);
+            formData.append('description', description);
+            formData.append('image_url', imageUrl);
+            formData.append('markdown', markdown);
+
+            fetch('/api/preview', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: formData
+            })
+            .then(response => response.text())
+            .then(html => {
+                document.getElementById('preview-output').innerHTML = html;
+            })
+            .catch(error => console.error('Preview error:', error));
+        }
+
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+
+        // Resizable splitter
+        (function() {
+            const handle = document.querySelector('.resize-handle');
+            const leftPane = document.querySelector('.editor-pane');
+            const container = document.querySelector('.preview-container');
+            
+            let isDragging = false;
+            let startX = 0;
+            let startWidth = 0;
+
+            handle.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                startX = e.clientX;
+                startWidth = leftPane.offsetWidth;
+                handle.classList.add('dragging');
+                document.body.style.cursor = 'col-resize';
+                document.body.style.userSelect = 'none';
+                e.preventDefault();
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+
+                const delta = e.clientX - startX;
+                const newWidth = startWidth + delta;
+                const containerWidth = container.offsetWidth;
+                const minWidth = 200;
+                const maxWidth = containerWidth - minWidth - 8; // 8px for handle
+
+                if (newWidth >= minWidth && newWidth <= maxWidth) {
+                    const percentage = (newWidth / containerWidth) * 100;
+                    leftPane.style.flex = `0 0 ${percentage}%`;
+                }
+            });
+
+            document.addEventListener('mouseup', () => {
+                if (isDragging) {
+                    isDragging = false;
+                    handle.classList.remove('dragging');
+                    document.body.style.cursor = '';
+                    document.body.style.userSelect = '';
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
