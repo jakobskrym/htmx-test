@@ -250,9 +250,48 @@
         @keyframes spin {
             to { transform: rotate(360deg); }
         }
+        
+        .back-button-preview {
+            position: fixed;
+            top: 1.5rem;
+            left: 1.5rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: #21262d;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            color: #c9d1d9;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            z-index: 1001;
+            text-decoration: none;
+        }
+        
+        .back-button-preview:hover {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+            transform: translateX(-2px);
+        }
+        
+        .back-button-preview svg {
+            width: 16px;
+            height: 16px;
+        }
     </style>
 </head>
 <body>
+    <a href="/" class="back-button-preview">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+        Back
+    </a>
     <span class="htmx-indicator"><span class="spinner"></span> Rendering...</span>
 
     <div class="preview-container">
