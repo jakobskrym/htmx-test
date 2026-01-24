@@ -62,6 +62,19 @@
             </main>
         </div>
     
+    <!-- Delete Confirmation Dialog -->
+    <dialog id="delete-dialog">
+        <div class="dialog-content">
+            <h3>Delete Article</h3>
+            <p>Are you sure you want to delete "<strong id="delete-article-title"></strong>"?</p>
+            <p class="dialog-warning">⚠️ This action cannot be undone.</p>
+            <div class="dialog-actions">
+                <button class="dialog-btn dialog-btn-cancel" onclick="document.getElementById('delete-dialog').close()">Cancel</button>
+                <button class="dialog-btn dialog-btn-delete" id="confirm-delete-btn">Delete</button>
+            </div>
+        </div>
+    </dialog>
+    
     <script>
         // Dark mode persistence
         (function() {
@@ -184,7 +197,57 @@
                     card.style.animation = `fadeInUp 0.5s cubic-bezier(0.4, 0, 0.2, 1) ${index * 0.1}s both`;
                 });
             }
-        });
-    </script>
+        });        
+        // Delete confirmation dialog
+        function confirmDelete(event, slug, title) {
+            event.stopPropagation();
+            
+            const dialog = document.getElementById('delete-dialog');
+            const titleElement = document.getElementById('delete-article-title');
+            const confirmBtn = document.getElementById('confirm-delete-btn');
+            
+            // Set the article title
+            titleElement.textContent = title;
+            
+            // Set up the confirm button
+            confirmBtn.onclick = () => {
+                deleteArticle(slug);
+                dialog.close();
+            };
+            
+            // Show the dialog
+            dialog.showModal();
+        }
+        
+        function deleteArticle(slug) {
+            fetch(`/api/articles/${slug}`, {
+                method: 'DELETE'
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Failed to delete article');
+                }
+                return response.json();
+            })
+            .then(data => {
+                // Refresh the article list
+                htmx.ajax('GET', '/htmx/articles', {
+                    target: '.article-list',
+                    swap: 'innerHTML'
+                });
+                
+                // Clear the article detail view
+                document.getElementById('article-detail').innerHTML = `
+                    <div class="placeholder">
+                        <h2>👈 Select an article</h2>
+                        <p>Choose an article from the list to start reading</p>
+                    </div>
+                `;
+            })
+            .catch(error => {
+                console.error('Delete error:', error);
+                alert('Failed to delete article. Please try again.');
+            });
+        }    </script>
 </body>
 </html>

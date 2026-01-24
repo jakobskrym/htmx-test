@@ -308,6 +308,48 @@ func UpdateArticle(w http.ResponseWriter, req *http.Request) {
 	fmt.Fprintf(w, `{"slug": "%s"}`, slug)
 }
 
+// DeleteArticle deletes an existing article
+//
+//encore:api public raw method=DELETE path=/api/articles/:slug
+func DeleteArticle(w http.ResponseWriter, req *http.Request) {
+	// Get slug from path parameter
+	rpcReq := encore.CurrentRequest()
+	if rpcReq == nil {
+		http.Error(w, "Request context not available", http.StatusInternalServerError)
+		return
+	}
+
+	slug := rpcReq.PathParams.Get("slug")
+	if slug == "" {
+		http.Error(w, "Invalid article slug", http.StatusBadRequest)
+		return
+	}
+
+	// Delete article
+	result, err := db.Exec(req.Context(), `
+		DELETE FROM articles 
+		WHERE slug = $1
+	`, slug)
+
+	if err != nil {
+		http.Error(w, "Failed to delete article: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	rowsAffected := result.RowsAffected()
+	if rowsAffected == 0 {
+		http.Error(w, "Article not found", http.StatusNotFound)
+		return
+	}
+
+	// Clear caches since we deleted an article
+	ClearArticleCache()
+
+	// Return success
+	w.Header().Set("Content-Type", "application/json")
+	w.Write([]byte(`{"success": true}`))
+}
+
 // generateSlug creates a URL-friendly slug from a title
 func generateSlug(title string) string {
 	// If title is empty, use a default
@@ -453,14 +495,24 @@ func ListArticlesHTML(w http.ResponseWriter, req *http.Request) {
 		     hx-swap="innerHTML"
 		     preload="mouseover">
 			<h3>%s</h3>
-			<a href="/preview?edit=%s" class="edit-btn" title="Edit article" onclick="event.stopPropagation()">
-				<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-					<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-					<path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-				</svg>
-			</a>
+			<div class="article-actions">
+				<a href="/preview?edit=%s" class="edit-btn" title="Edit article" onclick="event.stopPropagation()">
+					<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+						<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+						<path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+					</svg>
+				</a>
+				<button class="delete-btn" title="Delete article" onclick="confirmDelete(event, '%s', '%s')">
+					<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+						<polyline points="3 6 5 6 21 6"></polyline>
+						<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+						<line x1="10" y1="11" x2="10" y2="17"></line>
+						<line x1="14" y1="11" x2="14" y2="17"></line>
+					</svg>
+				</button>
+			</div>
 		</div>
-		`, template.URLQueryEscaper(slug), title, template.URLQueryEscaper(slug))
+		`, template.URLQueryEscaper(slug), title, template.URLQueryEscaper(slug), template.JSEscapeString(slug), template.JSEscapeString(title))
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
