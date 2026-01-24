@@ -1251,6 +1251,489 @@ dialog#delete-dialog::backdrop {
     background: #dc2626;
 }
 
+.dialog-btn-primary {
+    background: var(--primary);
+    color: white;
+}
+
+.dialog-btn-primary:hover {
+    background: var(--primary-dark);
+}
+
+/* Center all dialogs */
+dialog {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    margin: 0;
+}
+
+dialog::backdrop {
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(4px);
+}
+
+/* Graffiti Wall */
+.graffiti-wall-section {
+    max-width: 1000px;
+    margin: 0 auto 3rem auto;
+    padding: 0 2rem;
+}
+
+.graffiti-wall-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+}
+
+.graffiti-wall-header h3 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin: 0;
+}
+
+.customize-stamp-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.5rem;
+    background: var(--primary);
+    color: white;
+    border: none;
+    border-radius: 50px;
+    font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.customize-stamp-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(123, 104, 238, 0.3);
+}
+
+.graffiti-wall {
+    position: relative;
+    min-height: 400px;
+    background: linear-gradient(135deg, var(--bg-alt) 0%, var(--bg) 100%);
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    cursor: none;
+    overflow: hidden;
+}
+
+.stamp-cursor {
+    position: fixed;
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.stamp-cursor-badge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem;
+    background: transparent;
+    border: 2px solid;
+    border-radius: 8px;
+}
+
+.stamp-cursor-icon-container {
+    width: 50px;
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 2px solid;
+}
+
+.stamp-cursor.stamp-shape-circle .stamp-cursor-badge {
+    border-radius: 50%;
+    padding: 0.625rem;
+}
+
+.stamp-cursor.stamp-shape-circle .stamp-cursor-icon-container {
+    border-radius: 50%;
+}
+
+.stamp-cursor.stamp-shape-square .stamp-cursor-badge {
+    border-radius: 8px;
+}
+
+.stamp-cursor.stamp-shape-square .stamp-cursor-icon-container {
+    border-radius: 4px;
+}
+
+.stamp-cursor.stamp-shape-hexagon .stamp-cursor-badge {
+    clip-path: polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+    border-radius: 0;
+}
+
+.stamp-cursor.stamp-shape-hexagon .stamp-cursor-icon-container {
+    clip-path: polygon(50% 5%, 90% 27.5%, 90% 72.5%, 50% 95%, 10% 72.5%, 10% 27.5%);
+    border-radius: 0;
+}
+
+.graffiti-wall:hover .stamp-cursor {
+    opacity: 0.7;
+}
+
+.graffiti-wall-hint {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: var(--text-lighter);
+    font-size: 1.125rem;
+    pointer-events: none;
+    opacity: 0.5;
+}
+
+.graffiti-wall:hover .graffiti-wall-hint {
+    opacity: 0.8;
+}
+
+/* Graffiti Stamps */
+.graffiti-stamp {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    transition: transform 0.2s ease;
+    cursor: help;
+    animation: stampAppear 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+.stamp-badge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem;
+    background: transparent;
+    border: 2px solid;
+    border-radius: 8px;
+}
+
+.stamp-icon-container {
+    width: 50px;
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: transparent;
+    border: 2px solid;
+}
+
+/* Circle badge */
+.stamp-shape-circle .stamp-badge {
+    border-radius: 50%;
+    padding: 0.625rem;
+}
+
+.stamp-shape-circle .stamp-icon-container {
+    border-radius: 50%;
+}
+
+/* Square badge */
+.stamp-shape-square .stamp-badge {
+    border-radius: 8px;
+}
+
+.stamp-shape-square .stamp-icon-container {
+    border-radius: 4px;
+}
+
+/* Hexagon badge */
+.stamp-shape-hexagon .stamp-badge {
+    clip-path: polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+    border-radius: 0;
+}
+
+.stamp-shape-hexagon .stamp-icon-container {
+    clip-path: polygon(50% 5%, 90% 27.5%, 90% 72.5%, 50% 95%, 10% 72.5%, 10% 27.5%);
+    border-radius: 0;
+}
+
+.graffiti-stamp.preview {
+    opacity: 0.6;
+    animation: none;
+}
+
+@keyframes stampAppear {
+    0% {
+        transform: translate(-50%, -50%) scale(0) rotate(180deg);
+        opacity: 0;
+    }
+    100% {
+        transform: translate(-50%, -50%) scale(1) rotate(0deg);
+        opacity: 1;
+    }
+}
+
+.graffiti-stamp:hover {
+    transform: translate(-50%, -50%) scale(1.1);
+    z-index: 10;
+}
+
+.stamp-icon {
+    width: 32px;
+    height: 32px;
+    user-select: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Stamp Styles */
+.stamp-style-filled {
+    /* Fill determined by inline style */
+}
+
+.stamp-style-outlined {
+    /* Stroke determined by inline style */
+}
+
+/* Stamp Customization Form */
+.stamp-preview-container {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 2rem;
+}
+
+.stamp-preview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.75rem;
+    background: transparent;
+    border: 3px solid #ff6b9d;
+    border-radius: 50%;
+    transition: all 0.3s ease;
+}
+
+.stamp-preview .preview-icon-container {
+    width: 60px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #ff6b9d;
+    border-radius: 50%;
+    background: transparent;
+}
+
+.stamp-preview.stamp-shape-circle {
+    border-radius: 50%;
+}
+
+.stamp-preview.stamp-shape-circle .preview-icon-container {
+    border-radius: 50%;
+}
+
+.stamp-preview.stamp-shape-square {
+    border-radius: 12px;
+}
+
+.stamp-preview.stamp-shape-square .preview-icon-container {
+    border-radius: 6px;
+}
+
+.stamp-preview.stamp-shape-hexagon {
+    clip-path: polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+}
+
+.stamp-preview.stamp-shape-hexagon .preview-icon-container {
+    clip-path: polygon(50% 5%, 90% 27.5%, 90% 72.5%, 50% 95%, 10% 72.5%, 10% 27.5%);
+}
+
+.preview-alias {
+    font-size: 0.5rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-align: center;
+    white-space: nowrap;
+    color: #ff6b9d;
+    line-height: 1;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-height: 0.5rem;
+}
+
+.preview-icon {
+    width: 40px;
+    height: 40px;
+    user-select: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.type-picker {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.type-picker input {
+    display: none;
+}
+
+.type-picker label {
+    padding: 0.625rem 1.25rem;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.type-picker input:checked + label {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: white;
+}
+
+.flag-select {
+    width: 100%;
+    padding: 0.75rem;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    font-size: 1rem;
+    font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    cursor: pointer;
+}
+
+.flag-select:focus {
+    outline: none;
+    border-color: var(--primary);
+}
+
+.preview-icon {
+    width: 40px;
+    height: 40px;
+    user-select: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.form-group {
+    margin-bottom: 1.5rem;
+}
+
+.form-group label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+    color: var(--text);
+}
+
+.icon-picker,
+.color-picker,
+.shape-picker,
+.border-picker,
+.style-picker {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.icon-picker input,
+.color-picker input,
+.shape-picker input,
+.border-picker input,
+.style-picker input {
+    display: none;
+}
+
+.icon-picker label {
+    padding: 0.75rem 1rem;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    user-select: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.icon-picker label svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.color-picker label {
+    width: 50px;
+    height: 50px;
+    border: 3px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.shape-picker label,
+.border-picker label,
+.style-picker label {
+    padding: 0.625rem 1.25rem;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.icon-picker input:checked + label,
+.color-picker input:checked + label,
+.shape-picker input:checked + label,
+.border-picker input:checked + label,
+.style-picker input:checked + label {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: white;
+}
+
+.color-picker input:checked + label {
+    transform: scale(1.1);
+    box-shadow: 0 0 0 3px var(--primary);
+}
+
+.alias-input {
+    width: 100%;
+    padding: 0.75rem;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    font-size: 1rem;
+    font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    margin-bottom: 1rem;
+    background: var(--bg);
+    color: var(--text);
+}
+
+.alias-input:focus {
+    outline: none;
+    border-color: var(--primary);
+}
+
 /* Article Actions Bar */
 .article-divider {
     height: 1px;

@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -75,6 +76,21 @@ type CreateArticleParams struct {
 	Description string `json:"description"`
 	Content     string `json:"content"` // Markdown content
 	Author      string `json:"author"`
+}
+
+// Stamp represents a graffiti stamp on an article
+type Stamp struct {
+	ID        int64     `json:"id"`
+	ArticleID int64     `json:"article_id"`
+	Alias     string    `json:"alias"`
+	Icon      string    `json:"icon"`
+	Color     string    `json:"color"`
+	Style     string    `json:"style"`
+	Border    string    `json:"border"`
+	Shape     string    `json:"shape"`
+	PosX      float64   `json:"pos_x"`
+	PosY      float64   `json:"pos_y"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // ListArticles returns all articles (JSON API)
@@ -350,6 +366,93 @@ func DeleteArticle(w http.ResponseWriter, req *http.Request) {
 	w.Write([]byte(`{"success": true}`))
 }
 
+// SaveStamp saves a new stamp for an article
+//
+//encore:api public raw method=POST path=/api/articles/:slug/stamps
+func SaveStamp(w http.ResponseWriter, req *http.Request) {
+	// Get slug from path parameter
+	rpcReq := encore.CurrentRequest()
+	if rpcReq == nil {
+		http.Error(w, "Request context not available", http.StatusInternalServerError)
+		return
+	}
+
+	slug := rpcReq.PathParams.Get("slug")
+	if slug == "" {
+		http.Error(w, "Invalid article slug", http.StatusBadRequest)
+		return
+	}
+
+	// Parse form data
+	if err := req.ParseForm(); err != nil {
+		http.Error(w, "Invalid request: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	alias := strings.TrimSpace(req.FormValue("alias"))
+	icon := req.FormValue("icon")
+	color := req.FormValue("color")
+	style := req.FormValue("style")
+	border := req.FormValue("border")
+	shape := req.FormValue("shape")
+	posX := req.FormValue("pos_x")
+	posY := req.FormValue("pos_y")
+
+	if alias == "" {
+		http.Error(w, "Alias is required", http.StatusBadRequest)
+		return
+	}
+
+	// Get article ID from slug
+	var articleID int64
+	err := db.QueryRow(req.Context(), "SELECT id FROM articles WHERE slug = $1", slug).Scan(&articleID)
+	if err != nil {
+		if err == sqldb.ErrNoRows {
+			http.Error(w, "Article not found", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "Failed to find article", http.StatusInternalServerError)
+		return
+	}
+
+	// Convert position values
+	x, err := strconv.ParseFloat(posX, 64)
+	if err != nil {
+		http.Error(w, "Invalid pos_x value", http.StatusBadRequest)
+		return
+	}
+	y, err := strconv.ParseFloat(posY, 64)
+	if err != nil {
+		http.Error(w, "Invalid pos_y value", http.StatusBadRequest)
+		return
+	}
+
+	// Insert stamp
+	var id int64
+	err = db.QueryRow(req.Context(), `
+		INSERT INTO article_stamps (article_id, alias, icon, color, style, border, shape, pos_x, pos_y)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		RETURNING id
+	`, articleID, alias, icon, color, style, border, shape, x, y).Scan(&id)
+
+	if err != nil {
+		http.Error(w, "Failed to save stamp: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Clear article cache
+	ClearArticleCache()
+
+	// Return success
+	w.Header().Set("Content-Type", "application/json")
+	fmt.Fprintf(w, `{"id": %d, "success": true}`, id)
+}
+
+// generateGraffitiGrid creates a subtle grid pattern for the graffiti wall
+func generateGraffitiGrid() string {
+	return ""
+}
+
 // generateSlug creates a URL-friendly slug from a title
 func generateSlug(title string) string {
 	// If title is empty, use a default
@@ -586,6 +689,91 @@ func GetArticleHTML(w http.ResponseWriter, req *http.Request) {
 	// Generate a placeholder image URL (you can replace this with actual image URLs from your database)
 	imageURL := fmt.Sprintf("https://picsum.photos/seed/%d/1200/600", article.ID)
 
+	// Get stamps for this article
+	stampsRows, err := db.Query(req.Context(), `
+		SELECT id, alias, icon, color, style, border, shape, pos_x, pos_y, created_at
+		FROM article_stamps
+		WHERE article_id = $1
+		ORDER BY created_at ASC
+	`, article.ID)
+
+	var stamps []Stamp
+	if err == nil {
+		defer stampsRows.Close()
+		for stampsRows.Next() {
+			var stamp Stamp
+			stamp.ArticleID = article.ID
+			if err := stampsRows.Scan(&stamp.ID, &stamp.Alias, &stamp.Icon, &stamp.Color, &stamp.Style, &stamp.Border, &stamp.Shape, &stamp.PosX, &stamp.PosY, &stamp.CreatedAt); err == nil {
+				stamps = append(stamps, stamp)
+			}
+		}
+	}
+
+	// Build stamps HTML
+	iconSVGs := map[string]string{
+		"heart":     `<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>`,
+		"star":      `<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>`,
+		"lightning": `<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>`,
+		"smile":     `<circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line>`,
+		"fire":      `<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path>`,
+		"sparkles":  `<path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2z"></path><path d="M18 3l1 3 3 1-3 1-1 3-1-3-3-1 3-1 1-3z"></path>`,
+	}
+
+	stampsHTML := ""
+	for _, stamp := range stamps {
+		svgContent := iconSVGs[stamp.Icon]
+		fillStyle := "none"
+		strokeStyle := stamp.Color
+		if stamp.Style == "filled" {
+			fillStyle = stamp.Color
+			strokeStyle = "none"
+		}
+
+		aliasUpper := strings.ToUpper(template.HTMLEscapeString(stamp.Alias))
+
+		stampsHTML += fmt.Sprintf(`
+			<div class="graffiti-stamp stamp-shape-%s stamp-border-%s" 
+			     style="left: %f%%; top: %f%%;"
+			     title="%s">
+				<div class="stamp-badge" style="border-color: %s; %s">
+					<div class="stamp-icon-container" style="border-color: %s; %s">
+						<svg class="stamp-icon stamp-style-%s" viewBox="0 0 24 24" width="32" height="32" 
+						     style="fill: %s; stroke: %s; stroke-width: 2;">
+							%s
+						</svg>
+					</div>
+					<div class="stamp-alias" style="color: %s;">%s</div>
+				</div>
+			</div>
+		`, template.HTMLEscapeString(stamp.Shape),
+			template.HTMLEscapeString(stamp.Border),
+			stamp.PosX, stamp.PosY,
+			template.HTMLEscapeString(stamp.Alias),
+			template.HTMLEscapeString(stamp.Color),
+			getBorderStyle(stamp.Border),
+			template.HTMLEscapeString(stamp.Color),
+			getBorderStyle(stamp.Border),
+			template.HTMLEscapeString(stamp.Style),
+			fillStyle,
+			strokeStyle,
+			svgContent,
+			template.HTMLEscapeString(stamp.Color),
+			aliasUpper)
+	}
+
+func getBorderStyle(border string) string {
+	switch border {
+	case "solid":
+		return "border-style: solid;"
+	case "dashed":
+		return "border-style: dashed;"
+	case "none":
+		return "border-style: none;"
+	default:
+		return "border-style: solid;"
+	}
+}
+
 	html := fmt.Sprintf(`
 		<div class="article-header">
 			<h2>%s</h2>
@@ -603,55 +791,33 @@ func GetArticleHTML(w http.ResponseWriter, req *http.Request) {
 			%s
 		</div>
 		<div class="article-divider"></div>
-		<div class="article-actions-bar">
-			<svg width="0" height="0" style="position: absolute;">
-				<defs>
-					<linearGradient id="heart-gradient" x1="0%%" y1="0%%" x2="100%%" y2="100%%">
-						<stop offset="0%%" style="stop-color:#ff6b9d;stop-opacity:1" />
-						<stop offset="100%%" style="stop-color:#c94b4b;stop-opacity:1" />
-					</linearGradient>
-				</defs>
-			</svg>
-			<input type="checkbox" id="like-%s" class="like-checkbox" hidden>
-			<label for="like-%s" class="action-btn like-btn">
-				<svg class="heart-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-					<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-				</svg>
-				<span class="action-label">Like</span>
-			</label>
-			<details class="share-details">
-				<summary class="action-btn share-btn">
+		<div class="graffiti-wall-section">
+			<div class="graffiti-wall-header">
+				<h3>Graffiti Wall</h3>
+				<button type="button" class="customize-stamp-btn" onclick="document.getElementById('stamp-dialog').showModal()">
 					<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-						<circle cx="18" cy="5" r="3"></circle>
-						<circle cx="6" cy="12" r="3"></circle>
-						<circle cx="18" cy="19" r="3"></circle>
-						<line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-						<line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+						<path d="M20 14.66V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5.34"></path>
+						<polygon points="18 2 22 6 12 16 8 16 8 12 18 2"></polygon>
 					</svg>
-					<span class="action-label">Share</span>
-				</summary>
-				<div class="share-menu">
-					<a href="https://twitter.com/intent/tweet?text=%s&url=%s" target="_blank" rel="noopener" class="share-option">
-						<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-							<path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
-						</svg>
-						Twitter
-					</a>
-					<a href="https://www.linkedin.com/sharing/share-offsite/?url=%s" target="_blank" rel="noopener" class="share-option">
-						<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-							<path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
-						</svg>
-						LinkedIn
-					</a>
-					<button class="share-option copy-link-btn" data-url="%s">
-						<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-							<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
-							<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
-						</svg>
-						Copy Link
-					</button>
+					Customize Stamp
+				</button>
+			</div>
+			<div class="graffiti-wall" onclick="placeStamp(event)" data-article-slug="%s" onmousemove="updateStampCursor(event)" onmouseenter="showStampCursor()" onmouseleave="hideStampCursor()">
+				<div class="stamp-cursor stamp-shape-circle stamp-border-solid" id="stamp-cursor">
+					<div class="stamp-cursor-badge" style="border-color: #ff6b9d; border-style: solid;">
+						<div class="stamp-cursor-icon-container" style="border-color: #ff6b9d; border-style: solid;">
+							<svg class="stamp-icon stamp-style-filled" viewBox="0 0 24 24" width="32" height="32" style="fill: #ff6b9d; stroke: none;">
+								<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+							</svg>
+						</div>
+					</div>
 				</div>
-			</details>
+				<div class="graffiti-wall-hint">Customize your stamp, then click anywhere to place it!</div>
+				<div class="graffiti-grid">
+					%s
+				</div>
+				%s
+			</div>
 		</div>
 	`, titleHTML,
 		template.HTMLEscapeString(article.Description),
@@ -661,11 +827,8 @@ func GetArticleHTML(w http.ResponseWriter, req *http.Request) {
 		template.HTMLEscapeString(article.Title),
 		string(buf),
 		template.JSEscapeString(slug),
-		template.JSEscapeString(slug),
-		template.URLQueryEscaper(article.Title),
-		template.URLQueryEscaper(fmt.Sprintf("https://your-domain.com/blog?article=%s", slug)),
-		template.URLQueryEscaper(fmt.Sprintf("https://your-domain.com/blog?article=%s", slug)),
-		template.JSEscapeString(fmt.Sprintf("https://your-domain.com/blog?article=%s", slug)))
+		generateGraffitiGrid(),
+		stampsHTML)
 
 	// Cache the rendered HTML for future requests
 	renderedArticleCacheMutex.Lock()

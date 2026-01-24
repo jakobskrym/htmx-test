@@ -74,6 +74,165 @@
             </div>
         </div>
     </dialog>
+
+    <!-- Stamp Customization Dialog -->
+    <dialog id="stamp-dialog">
+        <form method="dialog" id="stamp-form" class="dialog-content">
+            <h3>Customize Your Stamp</h3>
+            
+            <div class="stamp-preview-container">
+                <div id="stamp-preview" class="stamp-preview stamp-shape-circle stamp-border-solid">
+                    <div class="preview-icon-container" style="border-color: #ff6b9d; border-style: solid;">
+                        <svg class="preview-icon stamp-style-filled" viewBox="0 0 24 24" width="40" height="40" style="fill: #ff6b9d; stroke: none;">
+                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                        </svg>
+                    </div>
+                    <div class="preview-alias"></div>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label>Your Name/Alias</label>
+                <input type="text" id="stamp-alias-input" class="alias-input" placeholder="Your name..." maxlength="20">
+            </div>
+            
+            <div class="form-group">
+                <label>Type</label>
+                <div class="type-picker">
+                    <input type="radio" name="type" value="icon" id="type1" checked>
+                    <label for="type1">Icon</label>
+                    <input type="radio" name="type" value="flag" id="type2">
+                    <label for="type2">Flag</label>
+                </div>
+            </div>
+            
+            <div class="form-group" id="icon-group">
+                <label>Icon</label>
+                <div class="icon-picker">
+                    <input type="radio" name="icon" value="heart" id="icon1" checked>
+                    <label for="icon1">
+                        <svg viewBox="0 0 24 24" width="24" height="24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                    </label>
+                    <input type="radio" name="icon" value="star" id="icon2">
+                    <label for="icon2">
+                        <svg viewBox="0 0 24 24" width="24" height="24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                    </label>
+                    <input type="radio" name="icon" value="lightning" id="icon3">
+                    <label for="icon3">
+                        <svg viewBox="0 0 24 24" width="24" height="24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                    </label>
+                    <input type="radio" name="icon" value="smile" id="icon4">
+                    <label for="icon4">
+                        <svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg>
+                    </label>
+                    <input type="radio" name="icon" value="fire" id="icon5">
+                    <label for="icon5">
+                        <svg viewBox="0 0 24 24" width="24" height="24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
+                    </label>
+                    <input type="radio" name="icon" value="sparkles" id="icon6">
+                    <label for="icon6">
+                        <svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2z"></path><path d="M18 3l1 3 3 1-3 1-1 3-1-3-3-1 3-1 1-3z"></path></svg>
+                    </label>
+                </div>
+            </div>
+            
+            <div class="form-group" id="flag-group" style="display: none;">
+                <label>Country</label>
+                <select name="flag" class="flag-select" id="flag-select">
+                    <option value="us">🇺🇸 United States</option>
+                    <option value="gb">🇬🇧 United Kingdom</option>
+                    <option value="ca">🇨🇦 Canada</option>
+                    <option value="au">🇦🇺 Australia</option>
+                    <option value="de">🇩🇪 Germany</option>
+                    <option value="fr">🇫🇷 France</option>
+                    <option value="es">🇪🇸 Spain</option>
+                    <option value="it">🇮🇹 Italy</option>
+                    <option value="jp">🇯🇵 Japan</option>
+                    <option value="cn">🇨🇳 China</option>
+                    <option value="in">🇮🇳 India</option>
+                    <option value="br">🇧🇷 Brazil</option>
+                    <option value="mx">🇲🇽 Mexico</option>
+                    <option value="kr">🇰🇷 South Korea</option>
+                    <option value="ru">🇷🇺 Russia</option>
+                    <option value="se">🇸🇪 Sweden</option>
+                    <option value="no">🇳🇴 Norway</option>
+                    <option value="dk">🇩🇰 Denmark</option>
+                    <option value="fi">🇫🇮 Finland</option>
+                    <option value="nl">🇳🇱 Netherlands</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Color</label>
+                <div class="color-picker">
+                    <input type="radio" name="color" value="#ff6b9d" id="color1" checked>
+                    <label for="color1" style="background: #ff6b9d"></label>
+                    <input type="radio" name="color" value="#667eea" id="color2">
+                    <label for="color2" style="background: #667eea"></label>
+                    <input type="radio" name="color" value="#f093fb" id="color3">
+                    <label for="color3" style="background: #f093fb"></label>
+                    <input type="radio" name="color" value="#4facfe" id="color4">
+                    <label for="color4" style="background: #4facfe"></label>
+                    <input type="radio" name="color" value="#FFE500" id="color5">
+                    <label for="color5" style="background: #FFE500"></label>
+                    <input type="radio" name="color" value="#43e97b" id="color6">
+                    <label for="color6" style="background: #43e97b"></label>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Shape</label>
+                <div class="shape-picker">
+                    <input type="radio" name="shape" value="circle" id="shape1" checked>
+                    <label for="shape1">Circle</label>
+                    <input type="radio" name="shape" value="square" id="shape2">
+                    <label for="shape2">Square</label>
+                    <input type="radio" name="shape" value="hexagon" id="shape3">
+                    <label for="shape3">Hexagon</label>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Border</label>
+                <div class="border-picker">
+                    <input type="radio" name="border" value="solid" id="border1" checked>
+                    <label for="border1">Solid</label>
+                    <input type="radio" name="border" value="dashed" id="border2">
+                    <label for="border2">Dashed</label>
+                    <input type="radio" name="border" value="none" id="border3">
+                    <label for="border3">None</label>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Style</label>
+                <div class="style-picker">
+                    <input type="radio" name="style" value="filled" id="style1" checked>
+                    <label for="style1">Filled</label>
+                    <input type="radio" name="style" value="outlined" id="style2">
+                    <label for="style2">Outlined</label>
+                </div>
+            </div>
+
+            <div class="dialog-actions">
+                <button type="button" class="dialog-btn dialog-btn-cancel" onclick="this.closest('dialog').close()">Cancel</button>
+                <button type="submit" class="dialog-btn dialog-btn-primary">Ready to Stamp!</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Alias Input Dialog -->
+    <dialog id="alias-dialog">
+        <div class="dialog-content">
+            <h3>Leave Your Mark</h3>
+            <p>Enter your name or alias:</p>
+            <input type="text" id="alias-input" class="alias-input" placeholder="Your name..." maxlength="20">
+            <div class="dialog-actions">
+                <button class="dialog-btn dialog-btn-cancel" onclick="document.getElementById('alias-dialog').close()">Cancel</button>
+                <button class="dialog-btn dialog-btn-primary" id="confirm-stamp-btn">Stamp It!</button>
+            </div>
+        </div>
+    </dialog>
     
     <script>
         // Dark mode persistence
@@ -248,6 +407,299 @@
                 console.error('Delete error:', error);
                 alert('Failed to delete article. Please try again.');
             });
-        }    </script>
+        }
+
+        // Graffiti Wall Stamp System
+        const iconSVGs = {
+            heart: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>',
+            star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>',
+            lightning: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>',
+            smile: '<circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line>',
+            fire: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path>',
+            sparkles: '<path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2z"></path><path d="M18 3l1 3 3 1-3 1-1 3-1-3-3-1 3-1 1-3z"></path>'
+        };
+
+        let stampConfig = {
+            type: 'icon',
+            icon: 'heart',
+            flag: 'us',
+            color: '#ff6b9d',
+            shape: 'circle',
+            border: 'solid',
+            style: 'filled',
+            alias: ''
+        };
+        let pendingStampPos = null;
+        
+        // Handle type toggle
+        document.addEventListener('change', (e) => {
+            if (e.target.name === 'type') {
+                const iconGroup = document.getElementById('icon-group');
+                const flagGroup = document.getElementById('flag-group');
+                if (e.target.value === 'flag') {
+                    iconGroup.style.display = 'none';
+                    flagGroup.style.display = 'block';
+                } else {
+                    iconGroup.style.display = 'block';
+                    flagGroup.style.display = 'none';
+                }
+            }
+        });
+        
+        // Handle alias input
+        document.getElementById('stamp-alias-input').addEventListener('input', (e) => {
+            stampConfig.alias = e.target.value;
+            updatePreviewAlias();
+        });
+        
+        function updatePreviewAlias() {
+            const previewAlias = document.querySelector('.preview-alias');
+            if (previewAlias) {
+                previewAlias.textContent = stampConfig.alias.toUpperCase();
+                previewAlias.style.color = stampConfig.color;
+            }
+        }
+
+        function updateStampCursor(event) {
+            const cursor = document.getElementById('stamp-cursor');
+            if (cursor) {
+                cursor.style.left = event.clientX + 'px';
+                cursor.style.top = event.clientY + 'px';
+            }
+        }
+
+        function showStampCursor() {
+            const cursor = document.getElementById('stamp-cursor');
+            if (cursor) {
+                cursor.style.opacity = '0.8';
+            }
+        }
+
+        function hideStampCursor() {
+            const cursor = document.getElementById('stamp-cursor');
+            if (cursor) {
+                cursor.style.opacity = '0';
+            }
+        }
+
+        function updateStampCursorStyle() {
+            const cursor = document.getElementById('stamp-cursor');
+            if (cursor) {
+                const borderStyle = stampConfig.border === 'dashed' ? 'dashed' : 
+                                   stampConfig.border === 'none' ? 'none' : 'solid';
+                
+                cursor.className = `stamp-cursor stamp-shape-${stampConfig.shape} stamp-border-${stampConfig.border}`;
+                
+                const badge = cursor.querySelector('.stamp-cursor-badge');
+                if (badge) {
+                    badge.style.borderColor = stampConfig.color;
+                    badge.style.borderStyle = borderStyle;
+                }
+                
+                const iconContainer = cursor.querySelector('.stamp-cursor-icon-container');
+                if (iconContainer) {
+                    iconContainer.style.borderColor = stampConfig.color;
+                    iconContainer.style.borderStyle = borderStyle;
+                }
+                
+                const icon = cursor.querySelector('.stamp-icon');
+                if (icon) {
+                    icon.innerHTML = iconSVGs[stampConfig.icon];
+                    icon.className = `stamp-icon stamp-style-${stampConfig.style}`;
+                    if (stampConfig.style === 'filled') {
+                        icon.style.fill = stampConfig.color;
+                        icon.style.stroke = 'none';
+                    } else {
+                        icon.style.fill = 'none';
+                        icon.style.stroke = stampConfig.color;
+                        icon.style.strokeWidth = '2';
+                    }
+                }
+            }
+        }
+
+        // Update stamp preview when options change
+        document.addEventListener('change', (e) => {
+            if (e.target.form && e.target.form.id === 'stamp-form') {
+                const form = e.target.form;
+                stampConfig = {
+                    type: form.type.value,
+                    icon: form.icon ? form.icon.value : stampConfig.icon,
+                    flag: form.flag ? form.flag.value : stampConfig.flag,
+                    color: form.color.value,
+                    shape: form.shape.value,
+                    border: form.border.value,
+                    style: form.style.value,
+                    alias: document.getElementById('stamp-alias-input').value
+                };
+                
+                const borderStyle = stampConfig.border === 'dashed' ? 'dashed' : 
+                                   stampConfig.border === 'none' ? 'none' : 'solid';
+                
+                const preview = document.getElementById('stamp-preview');
+                preview.className = `stamp-preview stamp-shape-${stampConfig.shape} stamp-border-${stampConfig.border}`;
+                preview.style.borderColor = stampConfig.color;
+                preview.style.borderStyle = borderStyle;
+                
+                const iconContainer = preview.querySelector('.preview-icon-container');
+                iconContainer.style.borderColor = stampConfig.color;
+                iconContainer.style.borderStyle = borderStyle;
+                
+                const previewIcon = preview.querySelector('.preview-icon');
+                
+                if (stampConfig.type === 'flag') {
+                    // Load flag SVG
+                    fetch(`/assets/flags/1x1/${stampConfig.flag}.svg`)
+                        .then(r => r.text())
+                        .then(svg => {
+                            previewIcon.outerHTML = svg.replace('<svg', `<svg class="preview-icon"`);
+                        });
+                } else {
+                    previewIcon.innerHTML = iconSVGs[stampConfig.icon];
+                    previewIcon.className = `preview-icon stamp-style-${stampConfig.style}`;
+                    
+                    if (stampConfig.style === 'filled') {
+                        previewIcon.style.fill = stampConfig.color;
+                        previewIcon.style.stroke = 'none';
+                    } else {
+                        previewIcon.style.fill = 'none';
+                        previewIcon.style.stroke = stampConfig.color;
+                        previewIcon.style.strokeWidth = '2';
+                    }
+                }
+                
+                updatePreviewAlias();
+                
+                // Also update cursor preview
+                updateStampCursorStyle();
+            }
+        });
+
+        function placeStamp(event) {
+            const wall = event.currentTarget;
+            const rect = wall.getBoundingClientRect();
+            const x = ((event.clientX - rect.left) / rect.width) * 100;
+            const y = ((event.clientY - rect.top) / rect.height) * 100;
+            
+            pendingStampPos = { x, y, slug: wall.dataset.articleSlug };
+            
+            const borderStyle = stampConfig.border === 'dashed' ? 'dashed' : 
+                               stampConfig.border === 'none' ? 'none' : 'solid';
+            
+            // Create preview stamp with badge structure
+            const previewStamp = document.createElement('div');
+            previewStamp.id = 'preview-stamp';
+            previewStamp.className = `graffiti-stamp preview stamp-shape-${stampConfig.shape} stamp-border-${stampConfig.border}`;
+            previewStamp.style.left = x + '%';
+            previewStamp.style.top = y + '%';
+            
+            const badge = document.createElement('div');
+            badge.className = 'stamp-badge';
+            badge.style.borderColor = stampConfig.color;
+            badge.style.borderStyle = borderStyle;
+            
+            const iconContainer = document.createElement('div');
+            iconContainer.className = 'stamp-icon-container';
+            iconContainer.style.borderColor = stampConfig.color;
+            iconContainer.style.borderStyle = borderStyle;
+            
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('class', 'stamp-icon stamp-style-' + stampConfig.style);
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('width', '32');
+            svg.setAttribute('height', '32');
+            svg.innerHTML = iconSVGs[stampConfig.icon];
+            
+            if (stampConfig.style === 'filled') {
+                svg.style.fill = stampConfig.color;
+                svg.style.stroke = 'none';
+            } else {
+                svg.style.fill = 'none';
+                svg.style.stroke = stampConfig.color;
+                svg.style.strokeWidth = '2';
+            }
+            
+            iconContainer.appendChild(svg);
+            badge.appendChild(iconContainer);
+            previewStamp.appendChild(badge);
+            
+            // Remove any existing preview
+            const existingPreview = document.getElementById('preview-stamp');
+            if (existingPreview) {
+                existingPreview.remove();
+            }
+            
+            wall.appendChild(previewStamp);
+            
+            // Show alias dialog
+            const aliasDialog = document.getElementById('alias-dialog');
+            const aliasInput = document.getElementById('alias-input');
+            aliasInput.value = '';
+            aliasDialog.showModal();
+            aliasInput.focus();
+        }
+
+        // Handle stamp confirmation
+        document.getElementById('confirm-stamp-btn').onclick = () => {
+            const alias = document.getElementById('alias-input').value.trim();
+            if (!alias) {
+                alert('Please enter your name or alias');
+                return;
+            }
+
+            if (!pendingStampPos) return;
+
+            // Submit stamp
+            const formData = new URLSearchParams();
+            formData.append('alias', alias);
+            formData.append('icon', stampConfig.icon);
+            formData.append('color', stampConfig.color);
+            formData.append('style', stampConfig.style);
+            formData.append('border', stampConfig.border);
+            formData.append('shape', stampConfig.shape);
+            formData.append('pos_x', pendingStampPos.x.toString());
+            formData.append('pos_y', pendingStampPos.y.toString());
+
+            fetch(`/api/articles/${pendingStampPos.slug}/stamps`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: formData
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Failed to save stamp');
+                }
+                return response.json();
+            })
+            .then(data => {
+                // Reload article to show new stamp
+                htmx.ajax('GET', `/htmx/articles/${pendingStampPos.slug}`, {
+                    target: '#article-detail',
+                    swap: 'innerHTML'
+                });
+                
+                document.getElementById('alias-dialog').close();
+                pendingStampPos = null;
+            })
+            .catch(error => {
+                console.error('Stamp error:', error);
+                alert('Failed to place stamp. Please try again.');
+                // Remove preview on error
+                const preview = document.getElementById('preview-stamp');
+                if (preview) preview.remove();
+            });
+        };
+
+        // Remove preview stamp if dialog is cancelled
+        document.getElementById('alias-dialog').addEventListener('close', (e) => {
+            if (!e.target.returnValue || e.target.returnValue === 'cancel') {
+                const preview = document.getElementById('preview-stamp');
+                if (preview) preview.remove();
+                pendingStampPos = null;
+            }
+        });
+    </script>
 </body>
 </html>
