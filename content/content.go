@@ -764,7 +764,7 @@ func GetArticleHTML(w http.ResponseWriter, req *http.Request) {
 			// Use SVG textPath for arcing text on circles - arc goes along bottom of circle
 			aliasHTML = fmt.Sprintf(`<svg class="stamp-alias-svg" viewBox="0 0 100 100" style="position: absolute; top: 0; left: 0; width: 100%%; height: 100%%; pointer-events: none;">
 				<defs>
-					<path id="alias-path-%d" d="M 20,75 A 30,30 0 0,0 80,75" />
+					<path id="alias-path-%d" d="M 22,68 A 28,28 0 0,0 78,68" />
 				</defs>
 				<text style="fill: %s; font-size: 7px; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; text-anchor: middle;">
 					<textPath href="#alias-path-%d" startOffset="50%%">%s</textPath>
