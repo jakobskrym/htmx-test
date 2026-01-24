@@ -18,7 +18,8 @@ import (
 type IconNode struct {
 	ast.BaseInline
 	Name     string
-	Rotation int // Rotation angle in degrees
+	Rotation int     // Rotation angle in degrees
+	Scale    float64 // Scale factor (1.0 = normal size)
 }
 
 // Dump implements Node.Dump
@@ -66,9 +67,20 @@ func (s *IconParser) Parse(parent ast.Node, block text.Reader, pc parser.Context
 		}
 	}
 
+	// Check for scale suffix: icon-name-scale-1.5 or icon-name-scale-0.5
+	scale := 1.0 // Default scale
+	scaleRegex := regexp.MustCompile(`^(.*)-scale-([0-9]*\.?[0-9]+)$`)
+	if scaleMatch := scaleRegex.FindStringSubmatch(iconName); scaleMatch != nil {
+		iconName = scaleMatch[1]
+		if s, err := strconv.ParseFloat(scaleMatch[2], 64); err == nil {
+			scale = s
+		}
+	}
+
 	return &IconNode{
 		Name:     iconName,
 		Rotation: rotation,
+		Scale:    scale,
 	}
 }
 
@@ -101,11 +113,20 @@ func (r *IconRenderer) renderIcon(w util.BufWriter, source []byte, node ast.Node
 			w.WriteString(domain)
 			w.WriteString(` logo" loading="lazy"`)
 
-			// Add rotation style if specified
-			if n.Rotation != 0 {
-				w.WriteString(` style="transform: rotate(`)
-				w.WriteString(strconv.Itoa(n.Rotation))
-				w.WriteString(`deg);"`)
+			// Add transform style if rotation or scale specified
+			if n.Rotation != 0 || n.Scale != 1.0 {
+				w.WriteString(` style="transform:`)
+				if n.Rotation != 0 {
+					w.WriteString(` rotate(`)
+					w.WriteString(strconv.Itoa(n.Rotation))
+					w.WriteString(`deg)`)
+				}
+				if n.Scale != 1.0 {
+					w.WriteString(` scale(`)
+					w.WriteString(strconv.FormatFloat(n.Scale, 'f', -1, 64))
+					w.WriteString(`)`)
+				}
+				w.WriteString(`;"`)
 			}
 
 			w.WriteString(`>`)
@@ -166,11 +187,20 @@ func (r *IconRenderer) renderIcon(w util.BufWriter, source []byte, node ast.Node
 		// For SVG, embed directly as inline SVG
 		w.WriteString(`<span class="inline-icon inline-icon-svg"`)
 
-		// Add rotation style if specified
-		if n.Rotation != 0 {
-			w.WriteString(` style="display: inline-block; transform: rotate(`)
-			w.WriteString(strconv.Itoa(n.Rotation))
-			w.WriteString(`deg);"`)
+		// Add transform style if rotation or scale specified
+		if n.Rotation != 0 || n.Scale != 1.0 {
+			w.WriteString(` style="display: inline-block; transform:`)
+			if n.Rotation != 0 {
+				w.WriteString(` rotate(`)
+				w.WriteString(strconv.Itoa(n.Rotation))
+				w.WriteString(`deg)`)
+			}
+			if n.Scale != 1.0 {
+				w.WriteString(` scale(`)
+				w.WriteString(strconv.FormatFloat(n.Scale, 'f', -1, 64))
+				w.WriteString(`)`)
+			}
+			w.WriteString(`;"`)
 		}
 
 		w.WriteString(`>`)
@@ -186,11 +216,20 @@ func (r *IconRenderer) renderIcon(w util.BufWriter, source []byte, node ast.Node
 		w.WriteString(n.Name)
 		w.WriteString(`"`)
 
-		// Add rotation style if specified
-		if n.Rotation != 0 {
-			w.WriteString(` style="transform: rotate(`)
-			w.WriteString(strconv.Itoa(n.Rotation))
-			w.WriteString(`deg);"`)
+		// Add transform style if rotation or scale specified
+		if n.Rotation != 0 || n.Scale != 1.0 {
+			w.WriteString(` style="transform:`)
+			if n.Rotation != 0 {
+				w.WriteString(` rotate(`)
+				w.WriteString(strconv.Itoa(n.Rotation))
+				w.WriteString(`deg)`)
+			}
+			if n.Scale != 1.0 {
+				w.WriteString(` scale(`)
+				w.WriteString(strconv.FormatFloat(n.Scale, 'f', -1, 64))
+				w.WriteString(`)`)
+			}
+			w.WriteString(`;"`)
 		}
 
 		w.WriteString(`>`)

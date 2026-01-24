@@ -159,6 +159,50 @@
             padding: 0 40px 40px 40px;
         }
 
+        .editor-footer {
+            padding: 16px 20px;
+            background: #0d1117;
+            border-top: 1px solid #1c2128;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .editor-footer button {
+            padding: 8px 16px;
+            background: #238636;
+            color: white;
+            border: 1px solid #2ea043;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .editor-footer button:hover {
+            background: #2ea043;
+        }
+
+        .editor-footer button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .editor-footer .status-message {
+            color: #6e7681;
+            font-size: 13px;
+        }
+
+        .editor-footer .status-message.success {
+            color: #3fb950;
+        }
+
+        .editor-footer .status-message.error {
+            color: #f85149;
+        }
+
         .htmx-indicator {
             position: fixed;
             top: 20px;
@@ -222,6 +266,15 @@
                 <div class="editor-input-group">
                     <input 
                         type="text" 
+                        name="author" 
+                        id="author-input"
+                        placeholder="Author name..."
+                        value="Anonymous"
+                    >
+                </div>
+                <div class="editor-input-group">
+                    <input 
+                        type="text" 
                         name="image_url" 
                         id="image-input"
                         placeholder="Image URL (optional)..."
@@ -279,6 +332,10 @@ graph LR
 
 Happy writing! ✨</textarea>
             </div>
+            <div class="editor-footer">
+                <button id="save-button" onclick="saveArticle()">Save Article</button>
+                <span id="status-message" class="status-message"></span>
+            </div>
         </div>
 
         <div class="resize-handle"></div>
@@ -304,19 +361,22 @@ Happy writing! ✨</textarea>
             // Add listeners to all inputs
             document.getElementById('title-input').addEventListener('input', debounce(updatePreview, 500));
             document.getElementById('description-input').addEventListener('input', debounce(updatePreview, 500));
+            document.getElementById('author-input').addEventListener('input', debounce(updatePreview, 500));
             document.getElementById('image-input').addEventListener('input', debounce(updatePreview, 500));
             textarea.addEventListener('input', debounce(updatePreview, 500));
         });
 
         function updatePreview() {
-            const title = document.getElementById('title-input').value;
-            const description = document.getElementById('description-input').value;
-            const imageUrl = document.getElementById('image-input').value;
-            const markdown = document.getElementById('markdown-input').value;
+            const title = document.getElementById('title-input').value || '';
+            const description = document.getElementById('description-input').value || '';
+            const author = document.getElementById('author-input').value || '';
+            const imageUrl = document.getElementById('image-input').value || '';
+            const markdown = document.getElementById('markdown-input').value || '';
 
             const formData = new URLSearchParams();
             formData.append('title', title);
             formData.append('description', description);
+            formData.append('author', author);
             formData.append('image_url', imageUrl);
             formData.append('markdown', markdown);
 
@@ -327,11 +387,18 @@ Happy writing! ✨</textarea>
                 },
                 body: formData
             })
-            .then(response => response.text())
+            .then(response => {
+                if (!response.ok) {
+                    console.error('Preview response not OK:', response.status);
+                }
+                return response.text();
+            })
             .then(html => {
                 document.getElementById('preview-output').innerHTML = html;
             })
-            .catch(error => console.error('Preview error:', error));
+            .catch(error => {
+                console.error('Preview error:', error);
+            });
         }
 
         function debounce(func, wait) {
@@ -344,6 +411,58 @@ Happy writing! ✨</textarea>
                 clearTimeout(timeout);
                 timeout = setTimeout(later, wait);
             };
+        }
+
+        function saveArticle() {
+            const button = document.getElementById('save-button');
+            const statusMessage = document.getElementById('status-message');
+            
+            button.disabled = true;
+            statusMessage.textContent = 'Saving...';
+            statusMessage.className = 'status-message';
+
+            const title = document.getElementById('title-input').value;
+            const description = document.getElementById('description-input').value;
+            const author = document.getElementById('author-input').value;
+            const imageUrl = document.getElementById('image-input').value;
+            const markdown = document.getElementById('markdown-input').value;
+
+            const formData = new URLSearchParams();
+            formData.append('title', title);
+            formData.append('description', description);
+            formData.append('author', author);
+            formData.append('image_url', imageUrl);
+            formData.append('content', markdown);
+
+            fetch('/api/articles', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: formData
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Failed to save article');
+                }
+                return response.json();
+            })
+            .then(data => {
+                statusMessage.textContent = '✓ Article saved successfully!';
+                statusMessage.className = 'status-message success';
+                button.disabled = false;
+                
+                // Clear status after 3 seconds
+                setTimeout(() => {
+                    statusMessage.textContent = '';
+                }, 3000);
+            })
+            .catch(error => {
+                console.error('Save error:', error);
+                statusMessage.textContent = '✗ Failed to save article';
+                statusMessage.className = 'status-message error';
+                button.disabled = false;
+            });
         }
 
         // Resizable splitter

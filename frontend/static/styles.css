@@ -575,6 +575,12 @@ body {
     stroke-width: 1.5px !important;
 }
 
+/* Remove outer border from diagrams */
+.mermaid-diagram svg > rect:first-child {
+    stroke: none !important;
+    fill: none !important;
+}
+
 /* Add rounded corners to rectangles */
 .mermaid-diagram svg rect {
     rx: 6 !important;

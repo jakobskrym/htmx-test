@@ -51,28 +51,6 @@ var md = goldmark.New(
 	),
 )
 
-// generateSlug creates a URL-friendly slug from a title
-func generateSlug(title string) string {
-	// Convert to lowercase
-	slug := strings.ToLower(title)
-
-	// Remove special characters, keep alphanumeric, spaces, and hyphens
-	reg := regexp.MustCompile(`[^a-z0-9\s-]+`)
-	slug = reg.ReplaceAllString(slug, "")
-
-	// Replace spaces with hyphens
-	slug = strings.TrimSpace(slug)
-	slug = regexp.MustCompile(`\s+`).ReplaceAllString(slug, "-")
-
-	// Remove multiple consecutive hyphens
-	slug = regexp.MustCompile(`-+`).ReplaceAllString(slug, "-")
-
-	// Trim hyphens from start and end
-	slug = strings.Trim(slug, "-")
-
-	return slug
-}
-
 // Article represents an article with content
 type Article struct {
 	ID          int64     `json:"id"`
@@ -149,33 +127,6 @@ func GetArticle(ctx context.Context, slug string) (*Article, error) {
 	return &article, nil
 }
 
-// CreateArticle creates a new article
-//
-//encore:api public method=POST path=/api/articles
-func CreateArticle(ctx context.Context, params *CreateArticleParams) (*Article, error) {
-	// Generate slug from title
-	slug := generateSlug(params.Title)
-
-	var article Article
-	err := db.QueryRow(ctx, `
-		INSERT INTO articles (slug, title, description, content, author, published_at)
-		VALUES ($1, $2, $3, $4, $5, NOW())
-		RETURNING id, slug, title, description, content, author, published_at, created_at, updated_at
-	`, slug, params.Title, params.Description, params.Content, params.Author).Scan(
-		&article.ID, &article.Slug, &article.Title, &article.Description, &article.Content,
-		&article.Author, &article.PublishedAt, &article.CreatedAt, &article.UpdatedAt,
-	)
-
-	if err != nil {
-		return nil, err
-	}
-
-	// Clear article cache when new article is created
-	ClearArticleCache()
-
-	return &article, nil
-}
-
 // ClearArticleCache clears the rendered article cache
 func ClearArticleCache() {
 	renderedArticleCacheMutex.Lock()
@@ -230,6 +181,97 @@ func ServeAssets(w http.ResponseWriter, req *http.Request) {
 	w.Write(data)
 }
 
+// SaveArticleRequest contains the article data to save
+type SaveArticleRequest struct {
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	ImageURL    string `json:"image_url"`
+	Content     string `json:"content"`
+}
+
+// SaveArticleResponse contains the saved article details
+type SaveArticleResponse struct {
+	ID   int64  `json:"id"`
+	Slug string `json:"slug"`
+}
+
+// SaveArticle creates a new article
+//
+//encore:api public raw method=POST path=/api/articles
+func SaveArticle(w http.ResponseWriter, req *http.Request) {
+	// Parse form data
+	if err := req.ParseForm(); err != nil {
+		http.Error(w, "Invalid request: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	title := strings.TrimSpace(req.FormValue("title"))
+	description := strings.TrimSpace(req.FormValue("description"))
+	author := strings.TrimSpace(req.FormValue("author"))
+	content := strings.TrimSpace(req.FormValue("content"))
+
+	if title == "" || content == "" {
+		http.Error(w, fmt.Sprintf("Title and content are required. Got title: '%s', content length: %d", title, len(content)), http.StatusBadRequest)
+		return
+	}
+
+	// Use "Anonymous" if no author provided
+	if author == "" {
+		author = "Anonymous"
+	}
+
+	// Generate slug from title
+	slug := generateSlug(title)
+
+	// Insert article
+	var id int64
+	err := db.QueryRow(req.Context(), `
+		INSERT INTO articles (slug, title, description, content, author, published_at)
+		VALUES ($1, $2, $3, $4, $5, NOW())
+		RETURNING id
+	`, slug, title, description, content, author).Scan(&id)
+
+	if err != nil {
+		http.Error(w, "Failed to save article: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Clear caches since we added a new article
+	ClearArticleCache()
+
+	// Return success
+	w.Header().Set("Content-Type", "application/json")
+	fmt.Fprintf(w, `{"id": %d, "slug": "%s"}`, id, slug)
+}
+
+// generateSlug creates a URL-friendly slug from a title
+func generateSlug(title string) string {
+	// If title is empty, use a default
+	if title == "" {
+		return fmt.Sprintf("untitled-%d", time.Now().Unix())
+	}
+
+	// Convert to lowercase
+	slug := strings.ToLower(title)
+
+	// Replace spaces and special characters with hyphens
+	reg := regexp.MustCompile(`[^a-z0-9]+`)
+	slug = reg.ReplaceAllString(slug, "-")
+
+	// Remove leading/trailing hyphens
+	slug = strings.Trim(slug, "-")
+
+	// If slug is empty after cleaning, use default
+	if slug == "" {
+		return fmt.Sprintf("untitled-%d", time.Now().Unix())
+	}
+
+	// Add timestamp to ensure uniqueness
+	slug = fmt.Sprintf("%s-%d", slug, time.Now().Unix())
+
+	return slug
+}
+
 // PreviewMarkdown renders markdown to HTML for preview
 //
 //encore:api public raw method=POST path=/api/preview
@@ -242,6 +284,7 @@ func PreviewMarkdown(w http.ResponseWriter, req *http.Request) {
 
 	title := req.FormValue("title")
 	description := req.FormValue("description")
+	author := req.FormValue("author")
 	imageURL := req.FormValue("image_url")
 	markdown := req.FormValue("markdown")
 
@@ -269,6 +312,11 @@ func PreviewMarkdown(w http.ResponseWriter, req *http.Request) {
 		}
 	}
 
+	// Use author from form, default to "Anonymous" if empty
+	if author == "" {
+		author = "Anonymous"
+	}
+
 	// Build the article-style HTML
 	var html string
 	if title != "" || description != "" {
@@ -277,12 +325,12 @@ func PreviewMarkdown(w http.ResponseWriter, req *http.Request) {
 			<h2>%s</h2>
 			<p class="article-description">%s</p>
 			<div class="article-meta">
-				<span>Preview Mode</span>
+				<span>%s</span>
 				<span>%s</span>
 				<span>5 min</span>
 			</div>
 		</div>
-		`, title, template.HTMLEscapeString(description), time.Now().Format("Jan 2, 2006"))
+		`, title, template.HTMLEscapeString(description), template.HTMLEscapeString(author), time.Now().Format("Jan 2, 2006"))
 	}
 
 	if imageURL != "" {
