@@ -244,6 +244,70 @@ func SaveArticle(w http.ResponseWriter, req *http.Request) {
 	fmt.Fprintf(w, `{"id": %d, "slug": "%s"}`, id, slug)
 }
 
+// UpdateArticle updates an existing article
+//
+//encore:api public raw method=PUT path=/api/articles/:slug
+func UpdateArticle(w http.ResponseWriter, req *http.Request) {
+	// Get slug from path parameter
+	rpcReq := encore.CurrentRequest()
+	if rpcReq == nil {
+		http.Error(w, "Request context not available", http.StatusInternalServerError)
+		return
+	}
+
+	slug := rpcReq.PathParams.Get("slug")
+	if slug == "" {
+		http.Error(w, "Invalid article slug", http.StatusBadRequest)
+		return
+	}
+
+	// Parse form data
+	if err := req.ParseForm(); err != nil {
+		http.Error(w, "Invalid request: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	title := strings.TrimSpace(req.FormValue("title"))
+	description := strings.TrimSpace(req.FormValue("description"))
+	author := strings.TrimSpace(req.FormValue("author"))
+	content := strings.TrimSpace(req.FormValue("content"))
+
+	if title == "" || content == "" {
+		http.Error(w, "Title and content are required", http.StatusBadRequest)
+		return
+	}
+
+	// Use "Anonymous" if no author provided
+	if author == "" {
+		author = "Anonymous"
+	}
+
+	// Update article
+	result, err := db.Exec(req.Context(), `
+		UPDATE articles 
+		SET title = $1, description = $2, content = $3, author = $4, updated_at = NOW()
+		WHERE slug = $5
+	`, title, description, content, author, slug)
+
+	if err != nil {
+		http.Error(w, "Failed to update article: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	rowsAffected := result.RowsAffected()
+	if rowsAffected == 0 {
+		http.Error(w, "Article not found", http.StatusNotFound)
+		return
+	}
+
+	// Clear caches since we updated an article
+	ClearArticleCache()
+
+	// Return success
+	w.Header().Set("Content-Type", "application/json")
+	fmt.Fprintf(w, `{"slug": "%s"}`, slug)
+}
+
 // generateSlug creates a URL-friendly slug from a title
 func generateSlug(title string) string {
 	// If title is empty, use a default
@@ -389,8 +453,14 @@ func ListArticlesHTML(w http.ResponseWriter, req *http.Request) {
 		     hx-swap="innerHTML"
 		     preload="mouseover">
 			<h3>%s</h3>
+			<a href="/preview?edit=%s" class="edit-btn" title="Edit article" onclick="event.stopPropagation()">
+				<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+					<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+					<path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+				</svg>
+			</a>
 		</div>
-		`, template.URLQueryEscaper(slug), title)
+		`, template.URLQueryEscaper(slug), title, template.URLQueryEscaper(slug))
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

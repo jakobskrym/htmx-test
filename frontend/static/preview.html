@@ -9,6 +9,19 @@
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/styles.css">
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script>
+        // Global variables to track edit mode
+        let isEditMode = false;
+        let editSlug = null;
+        
+        // Extract edit slug from URL query parameters
+        const urlParams = new URLSearchParams(window.location.search);
+        editSlug = urlParams.get('edit');
+        
+        if (editSlug) {
+            isEditMode = true;
+        }
+    </script>
     <style>
         body {
             margin: 0;
@@ -348,10 +361,16 @@ Happy writing! ✨</textarea>
         // Initialize preview on load
         window.addEventListener('DOMContentLoaded', () => {
             const textarea = document.getElementById('markdown-input');
-            // Trigger immediately to render initial content
-            setTimeout(() => {
-                updatePreview();
-            }, 100);
+            
+            // Load article for editing if edit parameter is present
+            if (isEditMode && editSlug) {
+                loadArticleForEdit(editSlug);
+            } else {
+                // Trigger immediately to render initial content for new articles
+                setTimeout(() => {
+                    updatePreview();
+                }, 100);
+            }
 
             // Add listeners to all inputs
             document.getElementById('title-input').addEventListener('input', debounce(updatePreview, 500));
@@ -360,6 +379,41 @@ Happy writing! ✨</textarea>
             document.getElementById('image-input').addEventListener('input', debounce(updatePreview, 500));
             textarea.addEventListener('input', debounce(updatePreview, 500));
         });
+
+        function loadArticleForEdit(slug) {
+            fetch(`/api/articles/${slug}`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Failed to load article');
+                    }
+                    return response.json();
+                })
+                .then(article => {
+                    document.getElementById('title-input').value = article.title || '';
+                    document.getElementById('description-input').value = article.description || '';
+                    document.getElementById('author-input').value = article.author || '';
+                    document.getElementById('markdown-input').value = article.content || '';
+                    
+                    // Update button text for edit mode
+                    const saveButton = document.getElementById('save-button');
+                    if (saveButton) {
+                        saveButton.textContent = 'Update Article';
+                    }
+                    
+                    // Trigger initial preview
+                    setTimeout(() => {
+                        updatePreview();
+                    }, 100);
+                })
+                .catch(error => {
+                    console.error('Failed to load article:', error);
+                    const statusMessage = document.getElementById('status-message');
+                    if (statusMessage) {
+                        statusMessage.textContent = '✗ Failed to load article';
+                        statusMessage.className = 'status-message error';
+                    }
+                });
+        }
 
         function updatePreview() {
             const title = document.getElementById('title-input').value || '';
@@ -413,7 +467,7 @@ Happy writing! ✨</textarea>
             const statusMessage = document.getElementById('status-message');
             
             button.disabled = true;
-            statusMessage.textContent = 'Saving...';
+            statusMessage.textContent = isEditMode ? 'Updating...' : 'Saving...';
             statusMessage.className = 'status-message';
 
             const title = document.getElementById('title-input').value;
@@ -429,8 +483,12 @@ Happy writing! ✨</textarea>
             formData.append('image_url', imageUrl);
             formData.append('content', markdown);
 
-            fetch('/api/articles', {
-                method: 'POST',
+            // Use PUT for update, POST for create
+            const method = isEditMode ? 'PUT' : 'POST';
+            const url = isEditMode ? `/api/articles/${editSlug}` : '/api/articles';
+
+            fetch(url, {
+                method: method,
                 headers: {
                     'Content-Type': 'application/x-www-form-urlencoded',
                 },
@@ -438,12 +496,12 @@ Happy writing! ✨</textarea>
             })
             .then(response => {
                 if (!response.ok) {
-                    throw new Error('Failed to save article');
+                    throw new Error(isEditMode ? 'Failed to update article' : 'Failed to save article');
                 }
                 return response.json();
             })
             .then(data => {
-                statusMessage.textContent = '✓ Article saved successfully!';
+                statusMessage.textContent = isEditMode ? '✓ Article updated successfully!' : '✓ Article saved successfully!';
                 statusMessage.className = 'status-message success';
                 button.disabled = false;
                 
@@ -451,10 +509,17 @@ Happy writing! ✨</textarea>
                 setTimeout(() => {
                     statusMessage.textContent = '';
                 }, 3000);
+                
+                // If this was a new article, optionally redirect to edit mode
+                if (!isEditMode && data.slug) {
+                    setTimeout(() => {
+                        window.location.href = `/preview?edit=${data.slug}`;
+                    }, 1500);
+                }
             })
             .catch(error => {
                 console.error('Save error:', error);
-                statusMessage.textContent = '✗ Failed to save article';
+                statusMessage.textContent = isEditMode ? '✗ Failed to update article' : '✗ Failed to save article';
                 statusMessage.className = 'status-message error';
                 button.disabled = false;
             });

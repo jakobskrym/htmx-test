@@ -291,8 +291,47 @@ body:has(#dark-mode-toggle:checked) {
     min-height: 60px;
     display: flex;
     align-items: center;
+    justify-content: space-between;
     position: relative;
     overflow: hidden;
+}
+
+.article-card h3 {
+    flex: 1;
+}
+
+.article-card .edit-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    background: var(--bg-alt);
+    border: 1px solid var(--border);
+    color: var(--text-light);
+    text-decoration: none;
+    opacity: 0;
+    transition: all 0.2s ease;
+    z-index: 2;
+    flex-shrink: 0;
+    margin-left: 12px;
+}
+
+.article-card:hover .edit-btn {
+    opacity: 1;
+}
+
+.article-card .edit-btn:hover {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+    transform: scale(1.1);
+}
+
+.article-card .edit-btn svg {
+    width: 16px;
+    height: 16px;
 }
 
 .article-card::before {
