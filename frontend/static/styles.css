@@ -19,6 +19,18 @@
     --sidebar-collapsed-width: 60px;
 }
 
+/* Dark mode variables - applied when checkbox is checked */
+#dark-mode-toggle:checked ~ .home-container,
+#dark-mode-toggle:checked ~ .content-wrapper {
+    --text: #e8e8e8;
+    --text-light: #b0b0b0;
+    --text-lighter: #888888;
+    --bg: #1a1a1a;
+    --bg-alt: #242424;
+    --border: #333333;
+    --border-dark: #444444;
+}
+
 body {
     font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     background: var(--bg);
@@ -26,6 +38,15 @@ body {
     line-height: 1.8;
     font-size: 16px;
 }
+
+/* Apply dark mode background to body when dark mode is active */
+#dark-mode-toggle:checked ~ .home-container,
+#dark-mode-toggle:checked ~ .content-wrapper,
+body:has(#dark-mode-toggle:checked) {
+    background: var(--bg);
+    color: var(--text);
+}
+
 
 /* CSS-only Menu Toggle using checkbox hack */
 #menu-toggle {
@@ -71,6 +92,40 @@ body {
 #dark-mode-toggle {
     display: none;
 }
+
+/* Dark mode toggle button */
+.dark-mode-toggle-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--bg-alt);
+    border: 2px solid var(--border);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+}
+
+.dark-mode-toggle-btn::before {
+    content: '☀️';
+    font-size: 20px;
+    position: absolute;
+    transition: all 0.3s ease;
+}
+
+#dark-mode-toggle:checked ~ .home-container .dark-mode-toggle-btn::before,
+#dark-mode-toggle:checked ~ .content-wrapper .dark-mode-toggle-btn::before {
+    content: '🌙';
+}
+
+.dark-mode-toggle-btn:hover {
+    transform: scale(1.1);
+    border-color: var(--primary);
+}
+
 
 .sidebar-collapse-btn {
     position: absolute;
