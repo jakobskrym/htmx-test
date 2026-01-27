@@ -1,7 +1,6 @@
 package content
 
 import (
-	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -148,8 +147,8 @@ func (r *IconRenderer) renderIcon(w util.BufWriter, source []byte, node ast.Node
 			if matches[2] == "-1x1" {
 				format = "1x1"
 			}
-			testPath := filepath.Join("content", "assets", "flags", format, countryCode+".svg")
-			if _, err := os.Stat(testPath); err == nil {
+			testPath := filepath.Join("assets", "flags", format, countryCode+".svg")
+			if _, err := assetsFS.ReadFile(testPath); err == nil {
 				iconPath = testPath
 				found = true
 			}
@@ -159,8 +158,8 @@ func (r *IconRenderer) renderIcon(w util.BufWriter, source []byte, node ast.Node
 		extensions := []string{".svg", ".png", ".jpg", ".jpeg", ".gif"}
 
 		for _, ext := range extensions {
-			testPath := filepath.Join("content", "assets", "icons", n.Name+ext)
-			if _, err := os.Stat(testPath); err == nil {
+			testPath := filepath.Join("assets", "icons", n.Name+ext)
+			if _, err := assetsFS.ReadFile(testPath); err == nil {
 				iconPath = testPath
 				found = true
 				break
@@ -174,8 +173,8 @@ func (r *IconRenderer) renderIcon(w util.BufWriter, source []byte, node ast.Node
 		return ast.WalkContinue, nil
 	}
 
-	// Read the icon file
-	iconData, err := os.ReadFile(iconPath)
+	// Read the icon file from embedded filesystem
+	iconData, err := assetsFS.ReadFile(iconPath)
 	if err != nil {
 		w.WriteString(`:` + n.Name + `:`)
 		return ast.WalkContinue, nil
