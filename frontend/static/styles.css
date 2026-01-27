@@ -600,6 +600,36 @@ body:has(#dark-mode-toggle:checked) {
     width: 100%;
     border-collapse: collapse;
     margin: 2rem 0;
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch; /* Smooth scrolling on iOS */
+}
+
+/* Scrollbar styling for tables */
+.markdown-content table::-webkit-scrollbar {
+    height: 8px;
+}
+
+.markdown-content table::-webkit-scrollbar-track {
+    background: var(--bg-alt);
+    border-radius: 4px;
+}
+
+.markdown-content table::-webkit-scrollbar-thumb {
+    background: var(--border-dark);
+    border-radius: 4px;
+}
+
+.markdown-content table::-webkit-scrollbar-thumb:hover {
+    background: var(--text-lighter);
+}
+
+.markdown-content thead,
+.markdown-content tbody,
+.markdown-content tr {
+    display: table;
+    width: 100%;
+    table-layout: auto;
 }
 
 .markdown-content thead tr {
@@ -618,6 +648,7 @@ body:has(#dark-mode-toggle:checked) {
 .markdown-content td {
     padding: 0.75rem 1rem;
     text-align: left;
+    white-space: nowrap; /* Prevent cell content from wrapping */
 }
 
 .markdown-content th {

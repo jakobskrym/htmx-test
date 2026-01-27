@@ -138,48 +138,87 @@ func ClearDiagramCache() {
 
 // preprocessD2Icons converts our icon syntax to D2's native icon property
 func preprocessD2Icons(code string) string {
-	// Pattern to match icon syntax in labels: "id: Label :icon-name: {"
-	iconPattern := regexp.MustCompile(`(\w+):\s*([^{]*):([a-z0-9.-]+):\s*\{`)
-
 	// Get base URL for assets
 	baseURL := "http://localhost:4000" // Default for local development
 	if meta := encore.Meta(); meta.Environment.Type != encore.EnvDevelopment {
 		baseURL = meta.APIBaseURL.String()
 	}
 
-	// Replace with D2's icon property
-	processed := iconPattern.ReplaceAllStringFunc(code, func(match string) string {
-		parts := iconPattern.FindStringSubmatch(match)
-		if len(parts) != 4 {
-			return match
-		}
-
-		id := parts[1]
-		label := strings.TrimSpace(parts[2])
-		iconName := parts[3]
-
-		// Determine icon path
-		var iconPath string
+	// Helper to get icon URL
+	getIconURL := func(iconName string) string {
 		if strings.HasPrefix(iconName, "country-") {
-			// Flag icon
+			// Flag icon - handle both country-se and country-se-1x1
+			format := "4x3"
 			countryCode := strings.TrimPrefix(iconName, "country-")
-			iconPath = fmt.Sprintf("%s/assets/flags/1x1/%s.svg", baseURL, countryCode)
+			if strings.HasSuffix(countryCode, "-1x1") {
+				format = "1x1"
+				countryCode = strings.TrimSuffix(countryCode, "-1x1")
+			}
+			return fmt.Sprintf("%s/assets/flags/%s/%s.svg", baseURL, format, countryCode)
 		} else if strings.HasPrefix(iconName, "logo-") {
 			// Company logo - use logo.dev API
 			domain := strings.TrimPrefix(iconName, "logo-")
-			iconPath = fmt.Sprintf("https://img.logo.dev/%s?token=pk_Yl5FRo2LS06gT3N0Z2HS_Q&format=png&size=48&retina=true", domain)
-		} else if strings.HasSuffix(iconName, "-icon") {
-			// Custom icon
-			iconPath = fmt.Sprintf("%s/assets/icons/%s.svg", baseURL, iconName)
+			return fmt.Sprintf("https://img.logo.dev/%s?token=pk_Yl5FRo2LS06gT3N0Z2HS_Q&format=png&size=48&retina=true", domain)
 		} else {
-			return match
+			// Custom icon
+			return fmt.Sprintf("%s/assets/icons/%s.svg", baseURL, iconName)
+		}
+	}
+
+	// Pattern to match D2 node/edge definitions with icons in labels
+	// Matches: "id: :icon: Label" or "id: Label :icon:" or "id: :icon: Label {"
+	lines := strings.Split(code, "\n")
+	for i, line := range lines {
+		// Skip if line doesn't contain an icon
+		if !strings.Contains(line, ":") {
+			continue
 		}
 
-		// Build D2 syntax with icon
-		return fmt.Sprintf("%s: %s {\n  icon: %s\n", id, label, iconPath)
-	})
+		// Pattern to match node definition with label
+		// Matches: id: label or id: label {
+		nodePattern := regexp.MustCompile(`^(\s*)(\w+):\s*(.+?)(\s*\{)?$`)
+		match := nodePattern.FindStringSubmatch(line)
 
-	return processed
+		if match == nil {
+			continue
+		}
+
+		indent := match[1]
+		id := match[2]
+		labelPart := match[3]
+		hasBrace := match[4] != ""
+
+		// Find icon in label
+		iconPattern := regexp.MustCompile(`:([a-z0-9_.-]+):`)
+		iconMatch := iconPattern.FindStringSubmatch(labelPart)
+
+		if iconMatch == nil {
+			continue
+		}
+
+		iconName := iconMatch[1]
+		// Remove icon from label
+		cleanLabel := iconPattern.ReplaceAllString(labelPart, "")
+		cleanLabel = strings.TrimSpace(cleanLabel)
+
+		iconURL := getIconURL(iconName)
+
+		// Rebuild the line with icon property
+		if hasBrace {
+			// Node with properties block
+			lines[i] = fmt.Sprintf("%s%s: %s {", indent, id, cleanLabel)
+			lines = append(lines[:i+1], append([]string{fmt.Sprintf("%s  icon: %s", indent, iconURL)}, lines[i+1:]...)...)
+		} else {
+			// Simple node, add icon property on next line
+			lines[i] = fmt.Sprintf("%s%s: %s {", indent, id, cleanLabel)
+			lines = append(lines[:i+1], append([]string{
+				fmt.Sprintf("%s  icon: %s", indent, iconURL),
+				fmt.Sprintf("%s}", indent),
+			}, lines[i+1:]...)...)
+		}
+	}
+
+	return strings.Join(lines, "\n")
 }
 
 // renderFlowchartToSVG converts mermaid flowchart syntax to D2 and renders as SVG

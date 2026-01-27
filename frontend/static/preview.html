@@ -44,6 +44,7 @@
             height: 100vh;
             background: #0d1117;
             min-width: 200px;
+            transition: all 0.3s ease;
         }
 
         .preview-pane {
@@ -86,6 +87,107 @@
         .pane-content {
             flex: 1;
             overflow: auto;
+        }
+
+        /* Mobile editor collapse toggle */
+        #editor-collapse {
+            display: none;
+        }
+
+        .editor-collapse-btn {
+            display: none;
+            position: fixed;
+            bottom: 1.5rem;
+            right: 1.5rem;
+            z-index: 1002;
+            width: 56px;
+            height: 56px;
+            background: #238636;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(35, 134, 54, 0.4);
+            transition: all 0.3s ease;
+        }
+
+        .editor-collapse-btn:hover {
+            background: #2ea043;
+            transform: scale(1.05);
+        }
+
+        .editor-collapse-btn svg {
+            width: 28px;
+            height: 28px;
+            stroke: white;
+            stroke-width: 2;
+            stroke-linecap: round;
+            transition: transform 0.3s ease;
+        }
+
+        #editor-collapse:checked ~ .preview-container .editor-collapse-btn svg {
+            transform: rotate(180deg);
+        }
+
+        /* Mobile responsive styles */
+        @media (max-width: 768px) {
+            .preview-container {
+                flex-direction: column;
+            }
+
+            .editor-pane {
+                min-width: unset;
+                max-height: 50vh;
+                transition: all 0.3s ease;
+            }
+
+            .preview-pane {
+                min-width: unset;
+                flex: 1;
+            }
+
+            .resize-handle {
+                width: 100%;
+                height: 8px;
+                cursor: row-resize;
+            }
+
+            .resize-handle::before {
+                width: 40px;
+                height: 2px;
+            }
+
+            .editor-collapse-btn {
+                display: flex;
+            }
+
+            /* Collapsed state on mobile */
+            #editor-collapse:checked ~ .preview-container .editor-pane {
+                max-height: 0;
+                min-height: 0;
+                overflow: hidden;
+            }
+
+            #editor-collapse:checked ~ .preview-container .resize-handle {
+                display: none;
+            }
+
+            #editor-collapse:checked ~ .preview-container .preview-pane {
+                height: 100vh;
+            }
+
+            .back-button-preview {
+                top: 1rem;
+                left: 1rem;
+                padding: 0.4rem 0.8rem;
+                font-size: 0.75rem;
+            }
+
+            .back-button-preview svg {
+                width: 14px;
+                height: 14px;
+            }
         }
 
         #markdown-input {
@@ -285,6 +387,14 @@
     </style>
 </head>
 <body>
+    <!-- Mobile editor collapse toggle -->
+    <input type="checkbox" id="editor-collapse">
+    <label for="editor-collapse" class="editor-collapse-btn" title="Toggle editor">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+    </label>
+
     <a href="/" class="back-button-preview">
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="19" y1="12" x2="5" y2="12"></line>
