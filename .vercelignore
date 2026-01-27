@@ -1,0 +1,9 @@
+content/
+url/
+*.go
+go.mod
+go.sum
+encore.app
+migrations/
+.git/
+.vscode/

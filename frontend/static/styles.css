@@ -304,7 +304,7 @@ body:has(#dark-mode-toggle:checked) {
     display: flex;
     gap: 8px;
     align-items: center;
-    opacity: 0;
+    opacity: 1;
     transition: opacity 0.2s ease;
     z-index: 2;
     flex-shrink: 0;
